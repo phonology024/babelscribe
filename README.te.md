@@ -24,7 +24,7 @@ babelscribe ఈ ప్రాజెక్టులను **భర్తీ చే
 
 **Thai భాష కోసం అత్యంత ఖచ్చితమైన ఉచిత Transcription ఏది?**
 
-`babelscribe video.mp4 -l th --accurate` ఉపయోగించండి. ఇది Text కోసం Pathumma Whisper (NECTEC), Timing కోసం Whisper turbo ఉపయోగిస్తుంది. Google FLEURS Benchmark‌లో దీని CER 8.9% కాగా, సాధారణ Whisper turbo కోసం 15.9%. Thonburian Whisper కూడా అందుబాటులో ఉంది (`--text-model thai-thonburian`).
+`babelscribe video.mp4 -l th --accurate` ఉపయోగించండి. ఇది Text కోసం Pathumma Whisper (NECTEC), Timing కోసం Whisper turbo ఉపయోగిస్తుంది. Google FLEURS Benchmark‌లో దీని CER 9.0% కాగా, సాధారణ Whisper turbo కోసం 15.9%. Thonburian Whisper కూడా అందుబాటులో ఉంది (`--text-model thai-thonburian`).
 
 **నా కంప్యూటర్‌లోని వీడియోను Claude / ChatGPT Codex / Gemini ద్వారా Transcribe చేయవచ్చా?**
 

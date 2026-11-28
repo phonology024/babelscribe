@@ -33,21 +33,30 @@ def test_no_file_pins_the_version_without_the_tool_knowing():
     """Search the whole repository for the current version. Each hit must be a place the tool rewrites, or a
     line listed as history. A new manifest that pins the version fails here until it is added to PINNED."""
     version = release.current_version()
+    # as a whole number: a Node range such as "^17.8.9" in package-lock.json does not name 7.8.9
+    whole = re.compile(rf"(?<![\d.]){re.escape(version)}(?!\d|\.\d)")
     unknown = []
     for rel in tracked_files():
         try:
             text = (ROOT / rel).read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        if version not in text or rel == "CHANGELOG.md":
+        if not whole.search(text) or rel == "CHANGELOG.md":
             continue
         covered = text
         for pat in release.PINNED.get(rel, []):
             covered = re.sub(pat, lambda m: m.group(0).replace(m.group(1), "<pinned>"), covered)
         for known in release.HISTORY.get(rel, []):
             covered = covered.replace(known.format(v=version), "<history>")
-        unknown += [f"{rel}: {line.strip()[:120]}" for line in covered.splitlines() if version in line]
+        unknown += [f"{rel}: {line.strip()[:120]}" for line in covered.splitlines() if whole.search(line)]
     assert unknown == [], "add these to PINNED (or HISTORY) in tools/release.py"
+
+
+@pytest.mark.parametrize("line,named", [("babelscribe-7.8.9.tar.gz", True), ("v7.8.9", True), ("(7.8.9+)", True),
+                                        ('"node": "^17.8.9"', False), ("7.8.91", False), ("1.7.8.9", False)])
+def test_the_search_takes_a_version_as_a_whole_number(line, named):
+    whole = re.compile(r"(?<![\d.])7\.8\.9(?!\d|\.\d)")
+    assert bool(whole.search(line)) is named
 
 
 @pytest.fixture

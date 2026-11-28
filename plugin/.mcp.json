@@ -2,7 +2,7 @@
   "mcpServers": {
     "babelscribe": {
       "command": "uvx",
-      "args": ["babelscribe==0.5.0", "mcp"]
+      "args": ["babelscribe==0.6.0", "mcp"]
     }
   }
 }

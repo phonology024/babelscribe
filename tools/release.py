@@ -32,6 +32,11 @@ PINNED: dict[str, list[str]] = {
     "plugin/.mcp.json": [rf"babelscribe==({V})"],
     "plugin/README.md": [rf"babelscribe==({V})", rf"pinned to ({V})"],
     "docs/index.html": [rf'"softwareVersion":"({V})"'],
+    # the desktop app: the installer shows this version
+    "desktop/package.json": [rf'"version": "({V})"'],
+    "desktop/package-lock.json": [rf'"name": "babelscribe-desktop",\s+"version": "({V})"'],
+    "desktop/src-tauri/tauri.conf.json": [rf'"version": "({V})"'],
+    "desktop/src-tauri/Cargo.toml": [rf'(?m)^version = "({V})"'],
     "packaging/scoop/babelscribe.json": [rf'"version": "({V})"', rf"babelscribe-({V})-py3-none-any\.whl"],
     "packaging/aur/PKGBUILD": [rf"(?m)^pkgver=({V})"],
     "packaging/aur/.SRCINFO": [rf"pkgver = ({V})", rf"babelscribe-({V})\.tar\.gz::", rf"/babelscribe-({V})\.tar\.gz"],

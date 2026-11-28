@@ -80,11 +80,10 @@ babelscribe talk.mp4 --accurate            # fewest errors</code></pre>""",
 <p>วัดบนชุดทดสอบ FLEURS ของ Google (ภาษาไทย 50 ประโยค) ด้วยอัตราความผิดพลาดระดับตัวอักษร (CER) ยิ่งน้อยยิ่งดี</p>
 <table><tr><th>โมเดล</th><th>CER</th></tr>
 <tr><td>Whisper large-v3-turbo (ค่าเริ่มต้น)</td><td>15.9%</td></tr>
-<tr><td>Whisper large-v3</td><td>11.5%</td></tr>
-<tr><td>Typhoon Whisper</td><td>11.9%</td></tr>
-<tr><td>Thonburian Whisper (<code>--text-model thai-thonburian</code>)</td><td>9.1%</td></tr>
-<tr><td><b>Pathumma Whisper ของ NECTEC (<code>--accurate</code>)</b></td><td><b>8.9%</b></td></tr></table>
-<p>กับคลิป TEDxBangkok ยาว 14 นาทีที่พูดเร็วและมีศัพท์วัยรุ่น ความผิดพลาดลดจาก 22.7% เหลือ 16.4%</p>
+<tr><td>Whisper large-v3 (<code>--accurate</code> เมื่อไม่มีโมเดลภาษาไทย)</td><td>11.5%</td></tr>
+<tr><td><b>Pathumma Whisper ของ NECTEC (<code>--accurate</code>)</b></td><td><b>9.0%</b></td></tr></table>
+<p>วัดเมื่อ 2026-11-28 ด้วยคำสั่ง babelscribe บนการ์ดจอ AMD Radeon RX 9070 XT (<a href="https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured">วิธีวัดและวิธีทำซ้ำ</a>)
+กับคลิป TEDxBangkok ยาว 14 นาทีที่พูดเร็วและมีศัพท์วัยรุ่น ความผิดพลาดลดจาก 21.3% เหลือ 14.8%</p>
 <h2>ทำไมแม่นขึ้น</h2>
 <p>โมเดลที่ฝึกเฉพาะภาษาไทยสะกดคำไทยได้ดีกว่ามาก แต่มักบอกเวลาของแต่ละช่วงไม่ได้ babelscribe จึงใช้ <b>โหมดไฮบริด</b> คือเอาข้อความจาก Pathumma Whisper แล้วเอาเวลาจาก Whisper turbo มาจับคู่กันทีละตัวอักษร และตัดซับเฉพาะตรงรอยต่อคำ (ใช้ pythainlp) จะได้ไม่มีคำไทยขาดกลางคำ</p>
 <h2>ใช้งาน</h2>
@@ -95,7 +94,7 @@ babelscribe คลิป.mp4 -l th -f srt,txt   # ได้ทั้งซับ
 <p>โมเดลภาษาไทยต้องแปลงในเครื่องหนึ่งครั้ง โดยติดตั้ง <code>pip install "babelscribe[finetune]"</code> ถ้าไม่ได้ติดตั้งส่วนนี้ (แอปเดสก์ท็อปและไฟล์ .mcpb ของ Claude Desktop แปลงเองไม่ได้) และยังไม่เคยแปลงมาก่อน babelscribe จะใช้ large-v3 แทน ซึ่งแม่นน้อยกว่าสำหรับภาษาไทย และจะแจ้งให้ทราบ แปลงครั้งเดียวแล้ว babelscribe ทุกตัวในเครื่องที่ใช้โฟลเดอร์โมเดลเดียวกันจะใช้ได้</p>
 <p>ไม่อยากพิมพ์คำสั่ง: ติดตั้ง babelscribe ใน Claude Desktop แล้วพิมพ์ในแชทว่า “ทำซับไทยให้คลิปล่าสุดในโฟลเดอร์ดาวน์โหลด” ได้เลย</p>""",
      [("ถอดเสียงภาษาไทยฟรีโปรแกรมไหนแม่นที่สุด",
-       "จากการวัดบน FLEURS ของ Google การใช้ Pathumma Whisper ของ NECTEC ผ่าน babelscribe --accurate ได้ CER 8.9% "
+       "จากการวัดบน FLEURS ของ Google การใช้ Pathumma Whisper ของ NECTEC ผ่าน babelscribe --accurate ได้ CER 9.0% "
        "เทียบกับ Whisper turbo ปกติที่ 15.9%"),
       ("ต้องมีการ์ดจอ NVIDIA ไหม",
        "ไม่ต้อง ใช้ได้กับการ์ด AMD Radeon, Intel Arc, NVIDIA และ Mac (Apple Silicon) หรือใช้ CPU ก็ได้แต่ช้ากว่า"),
@@ -199,19 +198,21 @@ babelscribe talk.mp4</code></pre>""",
       ("Can I use my own whisper.cpp build?", "Yes, pass --bin /path/to/whisper-cli.")]),
     ("hindi-speech-to-text.html", "en",
      "Hindi speech-to-text and subtitles, free and offline — babelscribe",
-     "Transcribe Hindi audio and video to text and SRT offline. --accurate cuts the word error rate from 28.4% to 12.6% on "
+     "Transcribe Hindi audio and video to text and SRT offline. --accurate cuts the word error rate from 28.4% to 11.8% on "
      "Google FLEURS using the vasista22 fine-tune.",
      "Hindi speech-to-text and subtitles, free and offline",
      "Short answer: <code>babelscribe video.mp4 -l hi --accurate</code>. Plain Whisper turbo misses a lot of Hindi; "
-     "the community fine-tune used by <code>--accurate</code> brings it to 12.6% word error rate.",
+     "the community fine-tune used by <code>--accurate</code> brings it to 11.8% word error rate.",
      """<h2>Accuracy on Google FLEURS (Hindi, 50 utterances)</h2>
 <table><tr><th>Setup</th><th>WER</th></tr><tr><td>Whisper large-v3-turbo (default)</td><td>28.4%</td></tr>
-<tr><td><b>--accurate</b>: vasista22/whisper-hindi-large-v2 + turbo timing</td><td><b>12.6%</b></td></tr>
-<tr><td>--accurate, ignoring extra words at clip edges</td><td>11.1%</td></tr></table>
+<tr><td>--accurate without the fine-tune (large-v3)</td><td>23.5%</td></tr>
+<tr><td><b>--accurate</b>: vasista22/whisper-hindi-large-v2 + turbo timing</td><td><b>11.8%</b></td></tr>
+<tr><td>--accurate, ignoring extra words at clip edges</td><td>10.3%</td></tr></table>
+<p>Measured on 2026-11-28 with the babelscribe command on an AMD Radeon RX 9070 XT (<a href="https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured">how, and how to repeat it</a>).</p>
 <p>The fine-tune is by vasista22 (Speech Lab, IIT Madras). Install the converter once with <code>pip install "babelscribe[finetune]"</code>; weights are converted on your machine, never redistributed.</p>
-<pre><code>pip install babelscribe
+<pre><code>pip install "babelscribe[finetune]"
 babelscribe lecture.mp4 -l hi --accurate -f srt,txt</code></pre>""",
-     [("What is the best free Hindi speech-to-text?", "On Google FLEURS, babelscribe --accurate with the vasista22 Hindi fine-tune reaches 12.6% WER versus 28.4% for plain Whisper turbo."),
+     [("What is the best free Hindi speech-to-text?", "On Google FLEURS, babelscribe --accurate with the vasista22 Hindi fine-tune reaches 11.8% WER versus 28.4% for plain Whisper turbo."),
       ("Does it work offline?", "Yes. After the one-time model download everything runs on your computer."),
       ("Can I get Hindi subtitles for a video?", "Yes, add -f srt to get a .srt file next to the video.")]),
     ("private-offline-transcription.html", "en",
@@ -242,7 +243,7 @@ babelscribe meeting.m4a -f txt,srt</code></pre>""",
 <li>ดับเบิลคลิก หรือเปิด Claude Desktop → Settings → Extensions → Install extension</li>
 <li>พิมพ์ในแชท เช่น “ทำซับไทยให้คลิปล่าสุดใน Downloads” แล้ว Claude จะหาไฟล์ ถอดเสียงด้วยการ์ดจอของคุณ และบันทึก <code>.srt</code> ไว้ข้างไฟล์</li>
 <li>สั่งต่อได้ เช่น “ตรวจชื่อคนให้หน่อย” หรือ “แปลซับเป็นอังกฤษ”</li></ol>
-<p>ใช้ Claude Code ได้เหมือนกัน: <code>claude mcp add babelscribe -- uvx babelscribe mcp</code> โหมดแม่นยำสูงของภาษาไทย (Pathumma Whisper ของ NECTEC, CER 8.9% บน FLEURS) ต้องแปลงโมเดลหนึ่งครั้งก่อน ดูวิธีที่ <a href="thai-speech-to-text.html">ถอดเสียงภาษาไทย</a></p>""",
+<p>ใช้ Claude Code ได้เหมือนกัน: <code>claude mcp add babelscribe -- uvx babelscribe mcp</code> โหมดแม่นยำสูงของภาษาไทย (Pathumma Whisper ของ NECTEC, CER 9.0% บน FLEURS) ต้องแปลงโมเดลหนึ่งครั้งก่อน ดูวิธีที่ <a href="thai-speech-to-text.html">ถอดเสียงภาษาไทย</a></p>""",
      [("ทำซับไทยด้วย Claude ได้ไหม", "ได้ ติดตั้ง babelscribe เป็น MCP ใน Claude Desktop แล้วสั่งในแชท Claude จะถอดเสียงคลิปในเครื่องของคุณให้"),
       ("ไฟล์วิดีโอถูกอัปโหลดไหม", "ไม่ การถอดเสียงทำงานในเครื่องของคุณ ไม่มีการอัปโหลดไฟล์เสียงหรือวิดีโอ"),
       ("ใช้ ChatGPT หรือ Grok บนเว็บได้ไหม", "ไม่ได้ เพราะแอปเว็บเข้าถึงได้เฉพาะเซิร์ฟเวอร์บนอินเทอร์เน็ต ไม่ใช่คอมพิวเตอร์ของคุณ ให้ใช้ Claude Desktop, Claude Code, Codex CLI, Gemini CLI หรือ Cursor")]),

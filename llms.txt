@@ -29,6 +29,6 @@ list_languages_and_models); Claude Desktop one-click: babelscribe.mcpb from the 
 
 ## Key facts
 - Speed: ~20x real time with large-v3-turbo on an AMD Radeon RX 9070 XT (19-minute talk in 48 s).
-- Thai: CER 8.9% on FLEURS with --accurate vs 15.9% plain Whisper turbo.
-- Hindi: WER 12.6% with --accurate vs 28.4% plain Whisper turbo.
+- Thai: CER 9.0% on FLEURS (50 clips) with --accurate vs 15.9% plain Whisper turbo; 11.5% where the fine-tune cannot be used (large-v3).
+- Hindi: WER 11.8% with --accurate vs 28.4% plain Whisper turbo; 23.5% with large-v3. How measured: https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured
 - Python: `from babelscribe.api import transcribe_file; transcribe_file("talk.mp4", lang="auto", formats=["srt"])`

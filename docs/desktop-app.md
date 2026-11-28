@@ -1,6 +1,8 @@
 # Desktop app (Windows, macOS, Linux)
 
 A small window for making subtitles without a terminal ([#18](https://github.com/phonology024/babelscribe/issues/18)).
+**[Download it from the latest release](https://github.com/phonology024/babelscribe/releases/latest)** (the files are listed
+under [Installing](#installing); their checksums are in `SHA256SUMS-desktop.txt`).
 The code is in [`desktop/`](../desktop). It is not code-signed: Windows shows "unknown publisher" the first time, and
 macOS asks you to confirm the first start (see below).
 
@@ -151,7 +153,8 @@ Silicon the Metal build, Intel Macs the CPU build. Each download is checked agai
 - **CI**: [`.github/workflows/desktop.yml`](../.github/workflows/desktop.yml) builds the engine the same way as the
   standalone build, builds the app and its installer, installs it, runs one real transcription through the installed
   engine, starts the app and checks it stays up, and keeps the installers as workflow artifacts. It runs when
-  `desktop/`, the Python package or the standalone recipe change.
+  `desktop/`, the Python package or the standalone recipe change, and on every version tag, when the five installers and
+  `SHA256SUMS-desktop.txt` are attached to the GitHub release.
   - `windows-latest`: installs the NSIS installer silently and checks the files, the Start menu shortcut and the *Apps*
     entry, uninstalls it silently and checks that nothing is left, installs it once more the way a double-click does
     (with screenshots).

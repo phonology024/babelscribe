@@ -76,11 +76,12 @@ GPU: AMD Radeon RX 9070 XT via Vulkan. *default* = `large-v3-turbo`; *accurate* 
 | English | [Matt Walker — Sleep Is Your Superpower (TED)](https://youtu.be/5MuIMqhT8DM) | 19.3 min | 48 s (24x) · WER **1.5%** | 107 s (11x) · WER **1.5%** |
 | Japanese | [Kazunari Taguchi (TEDxHimi)](https://youtu.be/cjtmDEG-B7U) | 16.2 min | 47 s (20x) · CER 4.7% | 115 s (8x) · CER **4.2%** |
 | Spanish | [Adrià Solà Pastor — Cómo hablar (TEDxESIC University)](https://youtu.be/XUqrvbsTfck) | 19.9 min | 56 s (21x) · WER 13.8% | 134 s (9x) · WER 13.5% |
-| Thai | [นิติ ชัยชิตาทร — โปรดเรียกฉันด้วยนามอันแท้จริง (TEDxBangkok)](https://youtu.be/48A9SU6_bQ8) | 14.1 min | 74 s (12x) · CER 22.7% | 565 s (2x) · CER **16.4%** |
+| Thai | [นิติ ชัยชิตาทร — โปรดเรียกฉันด้วยนามอันแท้จริง (TEDxBangkok)](https://youtu.be/48A9SU6_bQ8) | 14.1 min | 76 s (11x) · CER 21.3% | 580 s (1.5x) · CER **14.8%** |
 
 How to read it: TED captions are edited for reading (fillers dropped, light rewording), so these numbers are an upper bound —
 most of the Spanish "errors" are the speaker's actual words versus the tidied caption. Thai is genuinely harder: fast,
 casual speech with slang; `--accurate` (Pathumma Whisper text + turbo timing) cuts its error by more than a quarter.
+The Thai talk was measured again on 2026-11-28 (both columns); the other three rows are from the earlier run.
 Talks are used only to measure accuracy; their transcripts are not redistributed (TED content is CC BY-NC-ND).
 
 ## Benchmark: 16 languages on FLEURS
@@ -98,22 +99,26 @@ drop punctuation and non-spacing marks, numbers spelled out). WER for space-sepa
 | Italian | 6.7% | 6.5% | large-v3, beam 5 | **3.8%** |
 | Russian | 6.8% | 5.8% | large-v3, beam 5 | 5.6% |
 | Arabic | 11.0% | 10.6% | large-v3, beam 5 | 9.7% |
-| Hindi | 28.4% | **12.6%** | [vasista22/whisper-hindi-large-v2](https://huggingface.co/vasista22/whisper-hindi-large-v2) + turbo timing | 11.1% |
+| Hindi | 28.4% | **11.8%** | [vasista22/whisper-hindi-large-v2](https://huggingface.co/vasista22/whisper-hindi-large-v2) + turbo timing | 10.3% |
 | Indonesian | 9.8% | 7.8% | large-v3, beam 5 | 5.6% |
 | Vietnamese | 10.8% | 9.1% | large-v3, beam 5 | 9.1% |
 | Turkish | 6.2% | 6.7% | large-v3, beam 5 | 5.8% |
 | Japanese (CER) | 6.4% | 5.7% | large-v3, beam 5 | **4.6%** |
 | Chinese (CER) | 6.3% | 5.3% | large-v3, beam 5 | **4.8%** |
 | Korean (CER) | 4.1% | 3.9% | large-v3, beam 5 | **3.1%** |
-| Thai (CER) | 15.9% | **8.9%** | [Pathumma Whisper](https://huggingface.co/nectec/Pathumma-whisper-th-large-v3) (NECTEC) + turbo timing | 8.8% |
+| Thai (CER) | 15.9% | **9.0%** | [Pathumma Whisper](https://huggingface.co/nectec/Pathumma-whisper-th-large-v3) (NECTEC) + turbo timing | 8.8% |
 
 \* Some FLEURS clips contain more speech than their reference transcript, so a correct model is charged for words the
 reference leaves out. *Edge-trimmed* ignores extra words before the first / after the last reference word; both numbers
 are stored by `bench/fleurs.py`. 50 utterances per language means differences under ~0.5 points are noise.
+The Thai and Hindi rows were measured again on 2026-11-28 with the `babelscribe` command
+([how](#how-the-thai-and-hindi-figures-were-measured)); the other rows are from the earlier run.
 
 Also measured and **not** used, because large-v3 was as good or better: large-v2 (all languages),
 PhoWhisper-large (vi 19.0%), whisper-large-v3 dialectal / code-switching Arabic fine-tunes (12.2% / 15.2%),
-Typhoon Whisper (th 11.9%), Thonburian Whisper (th 9.1% — kept as an option), Vaani Hindi (16.5%).
+Typhoon Whisper (th 11.9%), Thonburian Whisper (th 9.1% — kept as an option), Vaani Hindi (16.5%). These comparisons are
+from the earlier runs, which chose the models; they were not measured again, so do not set them beside the Thai and Hindi
+figures above.
 
 ## Why babelscribe (vs. what already exists)
 | | GPU on AMD / Intel | Windows, no build step | Video in, subtitles out | Long files don't loop | Better text for your language |
@@ -127,7 +132,34 @@ babelscribe does **not** replace those projects — it stands on whisper.cpp and
 compiling for your GPU, converting media, picking the right device, avoiding the long-file repeat bug, and combining
 a language-specific fine-tune with accurate timestamps.
 
-## FAQ
+### How the Thai and Hindi figures were measured
+Measured on 2026-11-28 with the `babelscribe` command itself, one run per clip: AMD Radeon RX 9070 XT (Vulkan),
+`large-v3-turbo` for the timing, the fine-tune quantized to q8_0 for the text, the first 50 clips of the FLEURS test set
+of each language. The same clips and scoring for all three columns.
+
+| | default (turbo) | `--accurate` without the fine-tune (large-v3, beam 5) | `--accurate` with the fine-tune |
+|---|---|---|---|
+| Thai, CER | 15.9% | 11.5% | **9.0%** |
+| Thai, CER edge-trimmed | 15.7% | 11.3% | 8.8% |
+| Hindi, WER | 28.4% | 23.5% | **11.8%** |
+| Hindi, WER edge-trimmed | 27.5% | 23.1% | 10.3% |
+
+The middle column is what an install that cannot convert the fine-tune does (the desktop app, unless a model was converted
+before). On the CPU build the same clips with the fine-tune gave 9.3% (Thai) and 12.0% (Hindi) in
+[this CI run](https://github.com/phonology024/babelscribe/actions/runs/46136717147).
+
+To repeat it (ffmpeg on the PATH; the fine-tunes are downloaded and converted by the first run that needs them):
+```bash
+pip install "babelscribe[finetune]" jiwer num2words
+git clone https://github.com/phonology024/babelscribe && cd babelscribe
+python bench/fleurs.py fetch clips --n 50 --langs th_th,hi_in
+python bench/fleurs.py cli clips --langs th_th,hi_in --tag default
+python bench/fleurs.py cli clips --langs th_th,hi_in --tag accurate --extra=--accurate
+```
+The middle column is the last command in a Python environment without the `finetune` extra, with an empty models folder
+(`BABELSCRIBE_MODELS`) and another `--tag`.
+
+# FAQ
 **How do I run Whisper on an AMD GPU on Windows?**
 `pip install babelscribe`, then `babelscribe video.mp4`. It downloads a Vulkan build of whisper.cpp that runs on AMD Radeon
 (and Intel Arc / NVIDIA) cards on Windows and Linux — no ROCm, no CUDA, no compiling.
@@ -137,7 +169,7 @@ a language-specific fine-tune with accurate timestamps.
 
 **What is the most accurate free transcription for Thai?**
 `babelscribe video.mp4 -l th --accurate` — Pathumma Whisper (NECTEC) for the text plus Whisper turbo for timing:
-CER 8.9% on Google FLEURS vs 15.9% for plain Whisper turbo. Thonburian Whisper is available too (`--text-model thai-thonburian`).
+CER 9.0% on Google FLEURS (50 clips) vs 15.9% for plain Whisper turbo. Thonburian Whisper is available too (`--text-model thai-thonburian`).
 The Thai and Hindi fine-tunes are converted on your computer once, which needs `pip install "babelscribe[finetune]"`. Without it (the desktop app and the Claude Desktop bundle cannot convert) and with no model converted earlier, `--accurate` uses large-v3, which is less accurate for those two, and says so. A model converted once is used by every babelscribe that shares the models folder.
 
 **Can Claude / ChatGPT Codex / Gemini transcribe a video on my computer?**
@@ -212,7 +244,7 @@ them to each `v*` release. Point `BABELSCRIBE_RELEASES` at another URL to self-h
 ## ภาษาไทย
 ใช้ผ่าน Claude Desktop ได้โดยไม่ต้องพิมพ์คำสั่ง: โหลด `babelscribe.mcpb` จากหน้า Releases แล้วดับเบิลคลิก จากนั้นพิมพ์ในแชทว่า *"ทำซับไทยให้คลิปล่าสุดในโฟลเดอร์ดาวน์โหลด"*
 ถอดเสียงจากไฟล์เสียงหรือวิดีโอได้ทุกภาษา บนการ์ดจอทุกยี่ห้อ (AMD / NVIDIA / Intel ผ่าน Vulkan, Apple ผ่าน Metal) หรือ CPU
-ภาษาไทยแนะนำ `babelscribe ไฟล์.mp4 -l th --accurate` — ข้อความจาก Pathumma Whisper (NECTEC) ที่ผิดน้อยที่สุดใน FLEURS (CER 8.9% เทียบ turbo 15.9%) + เวลาจาก large-v3-turbo
+ภาษาไทยแนะนำ `babelscribe ไฟล์.mp4 -l th --accurate` — ข้อความจาก Pathumma Whisper (NECTEC) + เวลาจาก large-v3-turbo (วัดบน FLEURS ภาษาไทย 50 ประโยค ด้วยการ์ดจอ: CER 9.0% เทียบกับ turbo 15.9% [วิธีวัด](https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured))
 หรือเลือก Thonburian Whisper เอง: `--text-model thai-thonburian`
 
 ## Privacy Policy
@@ -245,11 +277,11 @@ Fine-tunes belong to their authors: [Pathumma Whisper](https://huggingface.co/ne
 
 # babelscribe roadmap
 
-Releases, what goes in each, and where help is wanted. Dates are targets, not promises. Last updated 2026-11-22.
+Releases, what goes in each, and where help is wanted. Dates are targets, not promises. Last updated 2026-11-28.
 Everything below is a GitHub issue; each release is a [milestone](https://github.com/phonology024/babelscribe/milestones).
 
 ## Where we are
-- **PyPI: 0.5.0** (2026-11-22). Any audio/video → SRT / VTT / TXT / JSON / karaoke ASS in 99 languages, or the video with the subtitles burned in; translation into any language through your own local LLM. On AMD / NVIDIA / Intel / Apple GPU or CPU.
+- **PyPI: 0.6.0** (2026-11-28). Any audio/video → SRT / VTT / TXT / JSON / karaoke ASS in 99 languages, or the video with the subtitles burned in; translation into any language through your own local LLM. On AMD / NVIDIA / Intel / Apple GPU or CPU.
 - MCP server (`uvx babelscribe mcp`), one-click Claude Desktop extension, Claude Code plugin with its own marketplace, MCP Registry listing.
 - **1,114 downloads** on [mcprush.com](https://mcprush.com) — thank you.
 
@@ -258,8 +290,9 @@ Everything below is a GitHub issue; each release is a [milestone](https://github
 |---|---|---|---|
 | **0.4.0** | released 2026-11-05 | Everyday features | `babelscribe doctor` ([#10](https://github.com/phonology024/babelscribe/issues/10)); `--prompt` custom vocabulary ([#11](https://github.com/phonology024/babelscribe/issues/11)); subtitle line wrapping ([#4](https://github.com/phonology024/babelscribe/issues/4)); `--translate` ([#8](https://github.com/phonology024/babelscribe/issues/8)); karaoke / ASS output ([#17](https://github.com/phonology024/babelscribe/issues/17)); Vietnamese fine-tune option; `--device` and `-o` fixes |
 | **0.5.0** | released 2026-11-22 | Batches and finished videos | Several files or a whole folder on the command line ([#52](https://github.com/phonology024/babelscribe/issues/52)); real % progress in MCP and a CLI progress bar ([#6](https://github.com/phonology024/babelscribe/issues/6)); MCP whole-folder batch ([#7](https://github.com/phonology024/babelscribe/issues/7)); `babelscribe convert`: re-wrap or re-export from the saved JSON, with reading-speed rules ([#57](https://github.com/phonology024/babelscribe/issues/57)); burn subtitles into the video (`--burn`, karaoke and shorts looks) ([#58](https://github.com/phonology024/babelscribe/issues/58)); translate subtitles into any language through a local LLM (`--translate-to`) ([#49](https://github.com/phonology024/babelscribe/issues/49)); checksum-verified, pinned whisper-cli downloads ([#53](https://github.com/phonology024/babelscribe/issues/53)); a real transcription in CI on every OS ([#55](https://github.com/phonology024/babelscribe/issues/55)); one-command releases and a changelog ([#54](https://github.com/phonology024/babelscribe/issues/54)); standalone Windows build, no Python needed ([#59](https://github.com/phonology024/babelscribe/issues/59)); Docker image on GHCR ([#12](https://github.com/phonology024/babelscribe/issues/12)); Homebrew formula and AUR PKGBUILD ([#22](https://github.com/phonology024/babelscribe/issues/22)), ([#23](https://github.com/phonology024/babelscribe/issues/23)) |
-| **0.6.0** | 2027-01-15 | Faster, more languages | `--smart` (fast pass, redo only low-confidence parts) and `--draft`; VAD on by default; `babelscribe bench` hardware report; transcribe.cpp text models, Qwen3-ASR and Cohere ([#16](https://github.com/phonology024/babelscribe/issues/16)); smaller quantised fine-tunes if they hold accuracy ([#50](https://github.com/phonology024/babelscribe/issues/50)); Arabic ([#2](https://github.com/phonology024/babelscribe/issues/2)), Vietnamese ([#1](https://github.com/phonology024/babelscribe/issues/1)), Korean ([#13](https://github.com/phonology024/babelscribe/issues/13)), Indonesian ([#14](https://github.com/phonology024/babelscribe/issues/14)), Turkish ([#15](https://github.com/phonology024/babelscribe/issues/15)); prebuilt binaries for linux-arm64 and Intel macOS ([#56](https://github.com/phonology024/babelscribe/issues/56)); NVIDIA / Intel / Linux hardware reports ([#3](https://github.com/phonology024/babelscribe/issues/3)) |
-| **0.7.0** | 2027-03-15 | Easier for everyone | Speaker labels ([#51](https://github.com/phonology024/babelscribe/issues/51)); winget ([#21](https://github.com/phonology024/babelscribe/issues/21)); simple drag-and-drop app ([#18](https://github.com/phonology024/babelscribe/issues/18)) |
+| **0.6.0** | released 2026-11-28 | Desktop app | A desktop app for Windows, macOS and Linux ([#18](https://github.com/phonology024/babelscribe/issues/18)) with translation, burned-in captions and *Connect to an AI app*; downloads that continue where they stopped; a smaller model when memory is short; prebuilt `whisper-cli` for Intel Macs |
+| later | no date yet | Faster, more languages | `--smart` (fast pass, redo only low-confidence parts) and `--draft`; VAD on by default; `babelscribe bench` hardware report; transcribe.cpp text models, Qwen3-ASR and Cohere ([#16](https://github.com/phonology024/babelscribe/issues/16)); smaller quantised fine-tunes if they hold accuracy ([#50](https://github.com/phonology024/babelscribe/issues/50)); Arabic ([#2](https://github.com/phonology024/babelscribe/issues/2)), Vietnamese ([#1](https://github.com/phonology024/babelscribe/issues/1)), Korean ([#13](https://github.com/phonology024/babelscribe/issues/13)), Indonesian ([#14](https://github.com/phonology024/babelscribe/issues/14)), Turkish ([#15](https://github.com/phonology024/babelscribe/issues/15)); prebuilt binaries for linux-arm64 and Intel macOS ([#56](https://github.com/phonology024/babelscribe/issues/56)); NVIDIA / Intel / Linux hardware reports ([#3](https://github.com/phonology024/babelscribe/issues/3)) |
+| **0.7.0** | 2027-03-15 | Easier for everyone | Speaker labels ([#51](https://github.com/phonology024/babelscribe/issues/51)); winget ([#21](https://github.com/phonology024/babelscribe/issues/21)) |
 | **1.0.0** | 2027-05-31 | Stable | API and MCP schema stability policy in force ([API_STABILITY.md](API_STABILITY.md)); every "works on" claim backed by a hardware report ([#3](https://github.com/phonology024/babelscribe/issues/3)); noisy and long-recording benchmark, not only clean read speech ([#27](https://github.com/phonology024/babelscribe/issues/27)) |
 
 Patch releases (0.x.y) ship fixes as they come. Minor versions may change flags; from 1.0 on, breaking changes need a major version.

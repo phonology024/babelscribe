@@ -101,6 +101,8 @@ jobs:
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    # desktop.yml attaches the installers to the same release: one at a time, so only one creates it
+    concurrency: { group: "github-release-${{ github.ref }}", cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
