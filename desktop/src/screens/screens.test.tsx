@@ -58,13 +58,13 @@ describe("Options", () => {
     const html = options({ translate: true, target: "ja", burn: true, style: "plain" });
     expect(html).toContain("--translate-to ja --burn --style plain");
   });
-  it("says what Accurate mode will really do for Thai, in the engine's words when the fine-tune cannot be had", () => {
-    const line = "the Thai fine-tune needs a one-time conversion";
+  it("says what Accurate mode will do for Thai and what it has to download first", () => {
     const fit = { ram: null, default: "turbo", default_used: "turbo", default_note: null, models: [],
-      accurate: { th: "large-v3", "*": "large-v3" }, accurate_note: { th: line } };
-    expect(options({ accurate: true, lang: "th" }, video, { fit })).toContain(line);
-    expect(options({ accurate: false, lang: "th" }, video, { fit })).not.toContain(line);
-    const html = options({ accurate: true, lang: "th" });
+      accurate: { th: "thai-pathumma", "*": "large-v3" }, accurate_download: { th: "1.7 GB" } };
+    const on = options({ accurate: true, lang: "th" }, video, { fit });
+    expect(on).toContain("Thai model for the text. Slower. The first time, it downloads the model (1.7 GB).");
+    expect(options({ accurate: false, lang: "th" }, video, { fit })).not.toContain("1.7 GB");
+    const html = options({ accurate: true, lang: "th" });   // the engine did not answer
     expect(html).not.toContain("Thai model for the text");
     expect(html).not.toContain("Best for Thai");
   });
@@ -122,7 +122,7 @@ describe("Result", () => {
     expect(html).toContain("hello");
   });
   it("repeats on the result what Accurate mode could not do (auto-detect only finds out during the run)", () => {
-    const line = "the Thai fine-tune needs a one-time conversion";
+    const line = "the Thai fine-tune could not be downloaded";
     expect(render(null)).not.toContain('role="note"');
     const html = renderToStaticMarkup(<Result result={{ ...result, accurate_note: line }} detected cues={[]} translated={null}
       targetName="Thai" onNew={noop} onOpen={noop} onShow={noop} />);

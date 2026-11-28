@@ -71,9 +71,9 @@ transcription, and an MCP handshake plus tool list over stdio.
 Not included, on purpose:
 - **Code signing.** The executables are unsigned, so SmartScreen shows "unknown publisher" the first time. A
   certificate costs money every year; that is the maintainer's decision.
-- **The fine-tune converter** (`--text-model`, and `--accurate` for Thai / Hindi): it needs torch and transformers
-  (about 2.5 GB). In the standalone build those options stop with the usual "needs extras" message; use the pip
-  install for them.
+- **The fine-tune converter**: it needs torch and transformers (about 2.5 GB). `--accurate` for Thai and Hindi, and
+  `--text-model` with those fine-tunes, work without it (the files are downloaded ready to use). Only `--text-model
+  vietnamese-toantam` stops with the usual "needs extras" message; use the pip install for it.
 
 **winget, once a release carries the zip.** winget can install a zip of portable executables, so the manifest
 becomes a few lines per release (`wingetcreate new <zip url>` writes it and opens the PR against

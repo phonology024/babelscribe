@@ -116,7 +116,10 @@ def main(argv: list[str] | None = None) -> None:
         print("general (99 languages), with the free memory a run needs:")
         [print(f"  {k:16} {v:>7}  needs ~{ram.need_mb(k) / 1024:.1f} GB") for k, v in models.GENERAL.items()]
         print("fine-tunes (text quality for one language, use with --text-model):")
-        [print(f"  {k:18} [{v['lang']}] {v['note']}") for k, v in models.FINETUNES.items()]
+        [print(f"  {k:18} [{v['lang']}] {v['note']}"
+               + (f" ({models.PREBUILT_SIZE} ready-made download)" if "prebuilt" in v
+                  else " (converted on this computer: needs babelscribe[finetune])"))
+         for k, v in models.FINETUNES.items()]
         if info:
             print(f"this computer: {info['available_mb'] / 1024:.1f} GB free of {info['total_mb'] / 1024:.1f} GB; "
                   f"{ram.warning('turbo', info, None, lambda: ram.gpu_runs(download=False)) or 'the default model (turbo) fits'}")

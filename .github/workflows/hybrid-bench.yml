@@ -33,15 +33,14 @@ jobs:
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[finetune]"
+          pip install -e .
       - run: python bench/fleurs.py fetch clips --n 50 --langs ${{ matrix.set.config }}
       - name: Both models on this shard's clips
         run: >-
           python bench/hybrid_bench.py collect clips/${{ matrix.set.config }} ${{ matrix.set.model }}
           outputs-${{ matrix.set.config }}-${{ matrix.shard }}.json --shard ${{ matrix.shard }}/5 --flavor cpu
       - uses: actions/upload-artifact@v4
-        with:      # text and timing only: converted weights are never uploaded
+        with:      # text and timing only: no model is uploaded
           name: outputs-${{ matrix.set.config }}-${{ matrix.shard }}
           path: outputs-*.json
 

@@ -7,6 +7,22 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Changed
+- `--accurate` for Thai and Hindi no longer needs the one-time conversion: the fine-tune is downloaded ready to use
+  (1.7 GB, once) from the `models-1` pre-release, continues where it stopped, and is installed only if it matches its
+  pinned SHA-256. This also works in the desktop app, the standalone Windows build and the Claude Desktop bundle, which
+  until now used large-v3. The same applies to `--text-model thai-pathumma`, `thai-thonburian` and `hindi-vasista`,
+  with or without `babelscribe[finetune]` installed. A model converted earlier is used as it is. Authors, changes and
+  licence (Apache-2.0): `docs/model-notices.md`.
+- When that download cannot happen, accurate mode uses large-v3 and says why, if large-v3 is already on the computer or
+  the file is gone from the server; otherwise it stops and says how to continue. A wrong checksum always stops.
+- A fine-tune is downloaded before the first transcription pass, not after it.
+- The desktop app says under *Accurate mode* what is still to be downloaded. `babelscribe models --json` has
+  `accurate_download` for this, in place of `accurate_note`.
+
+### Fixed
+- The desktop app's *Stop* message said nothing half-done was kept; a stopped model download is kept, and continues.
+
 ## [0.6.0] - 2026-11-28
 
 The desktop app: subtitles without a terminal, on Windows, macOS and Linux. Download it from the

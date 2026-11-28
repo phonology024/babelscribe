@@ -91,7 +91,7 @@ babelscribe talk.mp4 --accurate            # fewest errors</code></pre>""",
 babelscribe คลิป.mp4 -l th              # เร็ว
 babelscribe คลิป.mp4 -l th --accurate   # แม่นที่สุด (ช้ากว่า)
 babelscribe คลิป.mp4 -l th -f srt,txt   # ได้ทั้งซับและข้อความล้วน</code></pre>
-<p>โมเดลภาษาไทยต้องแปลงในเครื่องหนึ่งครั้ง โดยติดตั้ง <code>pip install "babelscribe[finetune]"</code> ถ้าไม่ได้ติดตั้งส่วนนี้ (แอปเดสก์ท็อปและไฟล์ .mcpb ของ Claude Desktop แปลงเองไม่ได้) และยังไม่เคยแปลงมาก่อน babelscribe จะใช้ large-v3 แทน ซึ่งแม่นน้อยกว่าสำหรับภาษาไทย และจะแจ้งให้ทราบ แปลงครั้งเดียวแล้ว babelscribe ทุกตัวในเครื่องที่ใช้โฟลเดอร์โมเดลเดียวกันจะใช้ได้</p>
+<p>โมเดลภาษาไทยจะถูกดาวน์โหลดแบบพร้อมใช้ (1.7 GB) ในครั้งแรกที่ <code>--accurate</code> ต้องใช้ และตรวจกับค่า SHA-256 ที่กำหนดไว้ ไม่ต้องติดตั้งอะไรเพิ่ม ใช้ได้ทั้งแอปเดสก์ท็อปและไฟล์ .mcpb ของ Claude Desktop ถ้าดาวน์โหลดไม่ได้แต่ยังใช้ large-v3 ได้ (มีอยู่ในเครื่องแล้ว หรือไฟล์ไม่อยู่บนเซิร์ฟเวอร์แล้ว) babelscribe จะใช้ large-v3 แทน ซึ่งแม่นน้อยกว่าสำหรับภาษาไทย และจะแจ้งให้ทราบ ถ้าใช้ไม่ได้ จะหยุด แล้วการรันครั้งถัดไปจะดาวน์โหลดต่อจากเดิม โมเดลที่เคยแปลงไว้ด้วยรุ่นก่อนยังใช้ได้ตามเดิม ผู้สร้างโมเดล สิ่งที่แก้ไข และสัญญาอนุญาต (Apache-2.0): <a href="https://github.com/phonology024/babelscribe/blob/main/docs/model-notices.md">model credits and licences</a></p>
 <p>ไม่อยากพิมพ์คำสั่ง: ติดตั้ง babelscribe ใน Claude Desktop แล้วพิมพ์ในแชทว่า “ทำซับไทยให้คลิปล่าสุดในโฟลเดอร์ดาวน์โหลด” ได้เลย</p>""",
      [("ถอดเสียงภาษาไทยฟรีโปรแกรมไหนแม่นที่สุด",
        "จากการวัดบน FLEURS ของ Google การใช้ Pathumma Whisper ของ NECTEC ผ่าน babelscribe --accurate ได้ CER 9.0% "
@@ -209,8 +209,8 @@ babelscribe talk.mp4</code></pre>""",
 <tr><td><b>--accurate</b>: vasista22/whisper-hindi-large-v2 + turbo timing</td><td><b>11.8%</b></td></tr>
 <tr><td>--accurate, ignoring extra words at clip edges</td><td>10.3%</td></tr></table>
 <p>Measured on 2026-11-28 with the babelscribe command on an AMD Radeon RX 9070 XT (<a href="https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured">how, and how to repeat it</a>).</p>
-<p>The fine-tune is by vasista22 (Speech Lab, IIT Madras). Install the converter once with <code>pip install "babelscribe[finetune]"</code>; weights are converted on your machine, never redistributed.</p>
-<pre><code>pip install "babelscribe[finetune]"
+<p>The fine-tune is by vasista22 (Speech Lab, IIT Madras), under Apache-2.0. The first run downloads it ready to use (1.7 GB), converted for whisper.cpp: <a href="https://github.com/phonology024/babelscribe/blob/main/docs/model-notices.md">model credits and licences</a>. Nothing else needs installing.</p>
+<pre><code>pip install babelscribe
 babelscribe lecture.mp4 -l hi --accurate -f srt,txt</code></pre>""",
      [("What is the best free Hindi speech-to-text?", "On Google FLEURS, babelscribe --accurate with the vasista22 Hindi fine-tune reaches 11.8% WER versus 28.4% for plain Whisper turbo."),
       ("Does it work offline?", "Yes. After the one-time model download everything runs on your computer."),
@@ -223,7 +223,7 @@ babelscribe lecture.mp4 -l hi --accurate -f srt,txt</code></pre>""",
      "Short answer: <code>pip install babelscribe</code> and transcribe locally. There is no account, no telemetry and no "
      "upload; after downloading the model once it works without internet.",
      """<h2>What leaves your computer</h2>
-<p>Nothing from your recordings. The only network use is downloading the whisper program from GitHub releases, models from Hugging Face and packages from PyPI. Full text: <a href="privacy.html">privacy policy</a>.</p>
+<p>Nothing from your recordings. The only network use is downloading the whisper program and the Thai and Hindi fine-tunes from GitHub releases, other models from Hugging Face and packages from PyPI. Full text: <a href="privacy.html">privacy policy</a>.</p>
 <h2>Good for</h2>
 <ul><li>Interviews and journalism, legal or medical notes, internal meetings, lecture recordings.</li>
 <li>Files too long or too numerous for per-minute cloud pricing.</li></ul>
@@ -243,7 +243,7 @@ babelscribe meeting.m4a -f txt,srt</code></pre>""",
 <li>ดับเบิลคลิก หรือเปิด Claude Desktop → Settings → Extensions → Install extension</li>
 <li>พิมพ์ในแชท เช่น “ทำซับไทยให้คลิปล่าสุดใน Downloads” แล้ว Claude จะหาไฟล์ ถอดเสียงด้วยการ์ดจอของคุณ และบันทึก <code>.srt</code> ไว้ข้างไฟล์</li>
 <li>สั่งต่อได้ เช่น “ตรวจชื่อคนให้หน่อย” หรือ “แปลซับเป็นอังกฤษ”</li></ol>
-<p>ใช้ Claude Code ได้เหมือนกัน: <code>claude mcp add babelscribe -- uvx babelscribe mcp</code> โหมดแม่นยำสูงของภาษาไทย (Pathumma Whisper ของ NECTEC, CER 9.0% บน FLEURS) ต้องแปลงโมเดลหนึ่งครั้งก่อน ดูวิธีที่ <a href="thai-speech-to-text.html">ถอดเสียงภาษาไทย</a></p>""",
+<p>ใช้ Claude Code ได้เหมือนกัน: <code>claude mcp add babelscribe -- uvx babelscribe mcp</code> โหมดแม่นยำสูงของภาษาไทย (Pathumma Whisper ของ NECTEC, CER 9.0% บน FLEURS) จะดาวน์โหลดโมเดล 1.7 GB ในครั้งแรก ดูรายละเอียดที่ <a href="thai-speech-to-text.html">ถอดเสียงภาษาไทย</a></p>""",
      [("ทำซับไทยด้วย Claude ได้ไหม", "ได้ ติดตั้ง babelscribe เป็น MCP ใน Claude Desktop แล้วสั่งในแชท Claude จะถอดเสียงคลิปในเครื่องของคุณให้"),
       ("ไฟล์วิดีโอถูกอัปโหลดไหม", "ไม่ การถอดเสียงทำงานในเครื่องของคุณ ไม่มีการอัปโหลดไฟล์เสียงหรือวิดีโอ"),
       ("ใช้ ChatGPT หรือ Grok บนเว็บได้ไหม", "ไม่ได้ เพราะแอปเว็บเข้าถึงได้เฉพาะเซิร์ฟเวอร์บนอินเทอร์เน็ต ไม่ใช่คอมพิวเตอร์ของคุณ ให้ใช้ Claude Desktop, Claude Code, Codex CLI, Gemini CLI หรือ Cursor")]),

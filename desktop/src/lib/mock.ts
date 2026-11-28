@@ -105,7 +105,7 @@ export const mock: Backend = {
       const used = list.find((m) => m.name === "large-v3-turbo")?.fits ? "turbo" : "small";
       const note = used === "small" ? `low memory: ${(free / 1024).toFixed(1)} GB free, turbo needs about ${(need(1939) / 1024).toFixed(1)} GB; using small instead (it is less accurate, most of all for Thai and other languages than English). -m turbo keeps it.` : null;
       const report = { ram: { total_mb: 16384, available_mb: free }, margin_mb: 512, default: "turbo", default_used: used,
-        default_note: note, accurate: { th: "thai-pathumma", "*": "large-v3" }, models: list };
+        default_note: note, accurate: { th: "thai-pathumma", "*": "large-v3" }, accurate_download: { th: "1.7 GB" }, models: list };
       timers.push(window.setTimeout(() => { onLine("stdout", JSON.stringify(report)); onExit(0); }, 150));
       return;
     }

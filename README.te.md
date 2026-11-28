@@ -73,9 +73,9 @@ print(r["lang"], r["device"], r["files"]); print(r["text"][:200])
 
 Models మొదటిసారి ఉపయోగించినప్పుడు `~/.babelscribe/models` అనే Folder‌లో Download అవుతాయి. ఈ Location‌ను మార్చడానికి `BABELSCRIBE_MODELS` ఉపయోగించవచ్చు.
 
-Hybrid Fine-tunes వాటి అసలు Hugging Face Repository నుంచి మీ కంప్యూటర్‌లోనే Convert అవుతాయి. ఇందుకోసం ఒక్కసారి `pip install "babelscribe[finetune]"` Install చేయాలి.
+Thai మరియు Hindi Fine-tunes సిద్ధంగా ఉన్న Files‌గా (ఒక్కొక్కటి 1.7 GB) `--accurate`‌కు మొదటిసారి అవసరమైనప్పుడు Download అవుతాయి, వాటి SHA-256 తనిఖీ చేయబడుతుంది. అదనంగా ఏదీ Install చేయనవసరం లేదు. ఇతర Fine-tunes మీ కంప్యూటర్‌లోనే Convert అవుతాయి; ఇందుకోసం `pip install "babelscribe[finetune]"` Install చేయాలి.
 
-Converted Model Weights‌ను మళ్లీ పంపిణీ చేయరు. అందువల్ల ప్రతి Fine-tune దాని స్వంత Licence నిబంధనలను కొనసాగిస్తుంది.
+ప్రతి Fine-tune దాని స్వంత Licence కిందనే ఉంటుంది. రచయితలు, చేసిన మార్పులు, Licence (Apache-2.0): [model credits and licences](docs/model-notices.md).
 
 Thai భాషలో Word Boundaries కోసం `pip install "babelscribe[thai]"` Install చేయండి.
 

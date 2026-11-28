@@ -18,7 +18,7 @@ table{border-collapse:collapse;width:100%;font-size:.95rem}td,th{border-bottom:1
 <tr><td><b>--accurate</b>: vasista22/whisper-hindi-large-v2 + turbo timing</td><td><b>11.8%</b></td></tr>
 <tr><td>--accurate, ignoring extra words at clip edges</td><td>10.3%</td></tr></table>
 <p>Measured on 2026-11-28 with the babelscribe command on an AMD Radeon RX 9070 XT (<a href="https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured">how, and how to repeat it</a>).</p>
-<p>The fine-tune is by vasista22 (Speech Lab, IIT Madras). Install the converter once with <code>pip install "babelscribe[finetune]"</code>; weights are converted on your machine, never redistributed.</p>
-<pre><code>pip install "babelscribe[finetune]"
+<p>The fine-tune is by vasista22 (Speech Lab, IIT Madras), under Apache-2.0. The first run downloads it ready to use (1.7 GB), converted for whisper.cpp: <a href="https://github.com/phonology024/babelscribe/blob/main/docs/model-notices.md">model credits and licences</a>. Nothing else needs installing.</p>
+<pre><code>pip install babelscribe
 babelscribe lecture.mp4 -l hi --accurate -f srt,txt</code></pre><h2>FAQ</h2><h3>What is the best free Hindi speech-to-text?</h3><p>On Google FLEURS, babelscribe --accurate with the vasista22 Hindi fine-tune reaches 11.8% WER versus 28.4% for plain Whisper turbo.</p><h3>Does it work offline?</h3><p>Yes. After the one-time model download everything runs on your computer.</p><h3>Can I get Hindi subtitles for a video?</h3><p>Yes, add -f srt to get a .srt file next to the video.</p>
 <p class="foot">babelscribe is free and open source (MIT) · <a href="privacy.html">Privacy</a></p></main></body></html>

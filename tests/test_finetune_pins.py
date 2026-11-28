@@ -60,8 +60,14 @@ def conversion(monkeypatch, tmp_path):
     server.close()
 
 
+def convert(name, quantizer=None):
+    """The conversion itself (models.ensure downloads the ready file for this one, see test_prebuilt.py)."""
+    models.MODELS.mkdir(parents=True, exist_ok=True)
+    return models.convert_finetune(name, models.FINETUNES[name], models.path_for(name), quantizer)
+
+
 def test_the_checked_converter_runs_with_the_checked_filter_table_and_the_pinned_weights(conversion):
-    out = models.ensure("thai-pathumma")
+    out = convert("thai-pathumma")
     assert out.read_bytes() == b"f32 model"
     (cmd, script, mel), = conversion.ran
     assert script == CONVERTER.replace(b"(dir_model)\n", b"(dir_model).float()\n") and mel == MEL
@@ -74,7 +80,7 @@ def test_the_checked_converter_runs_with_the_checked_filter_table_and_the_pinned
 def test_a_file_with_the_wrong_checksum_means_nothing_is_run(conversion, bad):
     conversion.server.files[bad] += b"import os  # something else\n"
     with pytest.raises(SystemExit) as e:
-        models.ensure("thai-pathumma")
+        convert("thai-pathumma")
     assert "checksum mismatch, nothing was run" in str(e.value) and not conversion.ran
     assert not models.path_for("thai-pathumma").exists()
     assert not [p for p in conversion.work.rglob("*") if p.is_file() and b"something else" in p.read_bytes()]
@@ -84,7 +90,7 @@ def test_a_file_with_the_wrong_checksum_means_nothing_is_run(conversion, bad):
 def test_a_file_that_is_not_there_means_nothing_is_run(conversion, gone):
     del conversion.server.files[gone]
     with pytest.raises(SystemExit, match="HTTP 404"):
-        models.ensure("thai-pathumma")
+        convert("thai-pathumma")
     assert not conversion.ran
 
 
@@ -96,7 +102,7 @@ def test_what_an_older_babelscribe_left_is_not_run(conversion):
     stale = conversion.work / "openai-whisper" / "whisper" / "assets" / "mel_filters.npz"
     stale.parent.mkdir(parents=True)
     stale.write_bytes(b"another table")
-    models.ensure("thai-pathumma")
+    convert("thai-pathumma")
     (_, script, mel), = conversion.ran
     assert b"unchecked" not in script and b"changed on disk" not in script and mel == MEL
     assert [r for _, r in conversion.server.asked] == [None, None], "replaced, not continued onto the old bytes"
@@ -104,10 +110,10 @@ def test_what_an_older_babelscribe_left_is_not_run(conversion):
 
 def test_checked_files_are_not_fetched_twice_and_a_cut_one_is_continued(conversion):
     conversion.server.plan = [("cut", 1000), "ok"]
-    models.ensure("thai-pathumma")
+    convert("thai-pathumma")
     assert [r for _, r in conversion.server.asked] == [None, "bytes=1000-", None]
     models.path_for("thai-pathumma").unlink()
-    models.ensure("thai-pathumma")
+    convert("thai-pathumma")
     assert len(conversion.server.asked) == 3 and len(conversion.ran) == 2
 
 
@@ -116,7 +122,7 @@ def test_a_stopped_quantizer_leaves_no_model(conversion, tmp_path):
     quantizer.write_bytes(b"x")
     quantizer.chmod(0o644)                       # as an older babelscribe unpacked it
     with pytest.raises(KeyboardInterrupt):
-        models.ensure("thai-pathumma", quantizer)
+        convert("thai-pathumma", quantizer)
     assert not models.path_for("thai-pathumma").exists()
 
 
@@ -153,3 +159,29 @@ def test_the_pinned_fine_tune_commit_exists_and_has_what_the_converter_reads(nam
     info = json.loads(fetched(f"https://huggingface.co/api/models/{ft['repo']}/revision/{ft['revision']}"))
     files = {s["rfilename"] for s in info["siblings"]}
     assert info["sha"] == ft["revision"] and {*models.CONVERTER_READS, ft["weights"]} <= files
+
+
+# ------------------------------------------------------------------------------------------------- only what is read
+
+def test_only_the_files_the_converter_reads_are_downloaded(monkeypatch, tmp_path):
+    monkeypatch.setattr(models, "MODELS", tmp_path)
+    asked = []
+
+    class Stop(Exception):
+        pass
+
+    def snapshot(repo, **kw):
+        asked.append((repo, kw))
+        raise Stop
+    hub = types.ModuleType("huggingface_hub")
+    hub.snapshot_download = snapshot
+    for name, module in (("torch", types.ModuleType("torch")), ("transformers", types.ModuleType("transformers")),
+                         ("huggingface_hub", hub)):
+        monkeypatch.setitem(sys.modules, name, module)
+    for name, ft in models.FINETUNES.items():
+        with pytest.raises(Stop):
+            models.convert_finetune(name, ft, models.path_for(name), None)
+        repo, kw = asked[-1]
+        assert repo == ft["repo"] and sorted(kw["allow_patterns"]) == sorted([*models.CONVERTER_READS, ft["weights"]])
+        assert sum(p.endswith((".safetensors", ".bin", ".msgpack", ".h5", ".ckpt")) for p in kw["allow_patterns"]) == 1
+        assert not any(c in p for p in kw["allow_patterns"] for c in "*?["), "exact names: nothing else slips in"

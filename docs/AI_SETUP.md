@@ -72,9 +72,10 @@ It works when `jfk.txt` holds the sentence with "ask not what your country can d
 `jfk.txt` afterwards. Without `-m`, babelscribe uses `turbo` (1.6 GB, downloaded the first time), or a smaller model
 when free memory is short. An interrupted download continues when the command is run again.
 
-For the fewest errors in **Thai or Hindi**, `--accurate` needs a fine-tune that is converted once. Ask first: it means
-`pip install "babelscribe[finetune]"` (torch, several hundred MB or more), a download of about 3 GB (Thai) or 6 GB
-(Hindi) and a lot of memory while converting (about 10 GB for Thai). Without it babelscribe uses large-v3 and says so.
+For the fewest errors in **Thai or Hindi**, add `--accurate`. The first time, it downloads that language's fine-tune
+(1.7 GB, besides `turbo` if that is not there yet), so ask before you start it. Nothing else needs installing. A stopped
+download continues on the next run. If the fine-tune cannot be downloaded, babelscribe says so: it either uses large-v3
+or stops (see [troubleshooting](troubleshooting.md)).
 
 ## 5. Connect it to their AI app (MCP)
 ```bash

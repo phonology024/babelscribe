@@ -22,6 +22,8 @@ contains the following software, each under its own licence:
 Downloaded on first use, not included here:
   whisper.cpp (whisper-cli)                MIT                    https://github.com/ggml-org/whisper.cpp
   Whisper speech models                    MIT (OpenAI)           https://github.com/openai/whisper
+  Thai and Hindi fine-tunes (accurate mode), by NECTEC, biodatlab and vasista22, converted to ggml q8_0
+                                           Apache 2.0             https://github.com/phonology024/babelscribe/blob/main/docs/model-notices.md
 
 The executables were packaged with PyInstaller (https://pyinstaller.org), whose bootloader licence allows this.
 They are not code-signed, so Windows may show an "unknown publisher" notice the first time (macOS: see docs/desktop-app.md).
