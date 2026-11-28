@@ -23,3 +23,9 @@ contains, the following software, each under its own licence.
 The engine, `babelscribe-engine` (`.exe` on Windows) and its `_internal` folder, is the standalone babelscribe build
 (`packaging/standalone`); what it contains is listed in `packaging/standalone/THIRD-PARTY.txt`, which the installer
 puts in its `licenses` folder together with this file, `LICENSE` and the Poppins licence.
+
+
+Accurate mode for Thai and Hindi downloads a community fine-tune on first use (not included in the installer): Pathumma
+Whisper by NECTEC or the Hindi model by vasista22 (Speech Lab, IIT Madras), converted to whisper.cpp's format and
+quantized, under Apache 2.0. Authors, changes and the licence text:
+[model credits and licences](https://github.com/phonology024/babelscribe/blob/main/docs/model-notices.md).

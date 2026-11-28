@@ -68,6 +68,15 @@ export default function App() {
     return () => clearInterval(t);
   }, [running]);
 
+  // a run may have downloaded a model: ask again what Accurate mode still has to download
+  useEffect(() => {
+    if (running || !runId.current) return;
+    backend().then((b) => engineCall(b, ["models", "--json"], 8000)).then((r) => {
+      const next = parseFit(r.out.join("\n"));
+      if (next) setFit(next);
+    }).catch(() => {});
+  }, [running]);
+
   const go = useCallback((n: Step) => {
     setStep(n);
     document.getElementById("content")?.scrollTo(0, 0);
@@ -214,7 +223,7 @@ export default function App() {
     setRun(null);
     setReached(2);
     go(2);
-    toast("Stopped", "Nothing half-done was kept. Your file was not changed.", "warn");
+    toast("Stopped", "No half-made subtitles were kept, and your file was not changed. A model download continues next time.", "warn");
   }, [go, toast]);
 
   const openPath = async (path: string) => {

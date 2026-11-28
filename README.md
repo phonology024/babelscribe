@@ -113,7 +113,7 @@ GPU: AMD Radeon RX 9070 XT via Vulkan. *default* = `large-v3-turbo`; *accurate* 
 | Hindi, Google FLEURS, WER | 28.4% | 11.8% |
 | English, Google FLEURS, WER | 6.1% | 5.7% |
 
-The Thai and Hindi fine-tunes are converted on your computer once, which needs `pip install "babelscribe[finetune]"`. Without it (the desktop app and the Claude Desktop bundle cannot convert) and with no model converted earlier, `--accurate` uses large-v3, which is less accurate for those two, and says so. A model converted once is used by every babelscribe that shares the models folder.
+The Thai and Hindi fine-tunes are downloaded ready to use (1.7 GB each) the first time `--accurate` needs one, and checked against a pinned SHA-256: there is nothing extra to install, also in the desktop app and the Claude Desktop bundle. When the download is not possible but large-v3 can be used (it is already on your computer, or the file is gone from the server), `--accurate` uses large-v3, which is less accurate for those two, and says so; otherwise it stops, and the next run continues the download. A model you converted with an earlier version is used as it is. Authors, changes and licence (Apache-2.0): [model credits and licences](docs/model-notices.md).
 
 Thai and Hindi: measured on 2026-11-28 with the `babelscribe` command, `large-v3-turbo` timing and the q8_0 fine-tune. Without
 the fine-tune (large-v3 instead) the same clips give 11.5% and 23.5% ([how, and how to repeat it](https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured)).
@@ -123,7 +123,7 @@ not used: [docs/benchmarks.md](https://github.com/phonology024/babelscribe/blob/
 
 ## Languages
 All 99 languages Whisper was trained on, auto-detected or forced with `-l`. For Thai and Hindi, `--accurate` uses a
-community fine-tune (it needs the one-time conversion described under [Results](#results)). The full list and how to add a fine-tune:
+community fine-tune (downloaded the first time, see [Results](#results)). The full list and how to add a fine-tune:
 [docs/languages.md](https://github.com/phonology024/babelscribe/blob/main/docs/languages.md).
 
 ## ภาษาไทย
@@ -131,7 +131,7 @@ community fine-tune (it needs the one-time conversion described under [Results](
 ถอดเสียงจากไฟล์เสียงหรือวิดีโอได้ทุกภาษา บนการ์ดจอทุกยี่ห้อ (AMD / NVIDIA / Intel ผ่าน Vulkan, Apple ผ่าน Metal) หรือ CPU
 ภาษาไทยแนะนำ `babelscribe ไฟล์.mp4 -l th --accurate` — ข้อความจาก Pathumma Whisper (NECTEC) + เวลาจาก large-v3-turbo (วัดบน FLEURS ภาษาไทย 50 ประโยค ด้วยการ์ดจอ: CER 9.0% เทียบกับ turbo 15.9% [วิธีวัด](https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured))
 หรือเลือก Thonburian Whisper เอง: `--text-model thai-thonburian`
-โมเดลภาษาไทยต้องแปลงในเครื่องหนึ่งครั้ง โดยติดตั้ง `pip install "babelscribe[finetune]"` ถ้าไม่ได้ติดตั้งส่วนนี้ (แอปเดสก์ท็อปและไฟล์ .mcpb ของ Claude Desktop แปลงเองไม่ได้) และยังไม่เคยแปลงมาก่อน babelscribe จะใช้ large-v3 แทน ซึ่งแม่นน้อยกว่าสำหรับภาษาไทย และจะแจ้งให้ทราบ แปลงครั้งเดียวแล้ว babelscribe ทุกตัวในเครื่องที่ใช้โฟลเดอร์โมเดลเดียวกันจะใช้ได้
+โมเดลภาษาไทยจะถูกดาวน์โหลดแบบพร้อมใช้ (1.7 GB) ในครั้งแรกที่ `--accurate` ต้องใช้ และตรวจกับค่า SHA-256 ที่กำหนดไว้ ไม่ต้องติดตั้งอะไรเพิ่ม ใช้ได้ทั้งแอปเดสก์ท็อปและไฟล์ .mcpb ของ Claude Desktop ถ้าดาวน์โหลดไม่ได้แต่ยังใช้ large-v3 ได้ (มีอยู่ในเครื่องแล้ว หรือไฟล์ไม่อยู่บนเซิร์ฟเวอร์แล้ว) babelscribe จะใช้ large-v3 แทน ซึ่งแม่นน้อยกว่าสำหรับภาษาไทย และจะแจ้งให้ทราบ ถ้าใช้ไม่ได้ จะหยุด แล้วการรันครั้งถัดไปจะดาวน์โหลดต่อจากเดิม โมเดลที่เคยแปลงไว้ด้วยรุ่นก่อนยังใช้ได้ตามเดิม ผู้สร้างโมเดล สิ่งที่แก้ไข และสัญญาอนุญาต (Apache-2.0): [model credits and licences](docs/model-notices.md)
 
 ## More docs
 - [Troubleshooting](https://github.com/phonology024/babelscribe/blob/main/docs/troubleshooting.md) · [Setup steps for AI assistants](https://github.com/phonology024/babelscribe/blob/main/docs/AI_SETUP.md)

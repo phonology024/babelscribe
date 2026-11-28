@@ -218,7 +218,7 @@ export interface Fit {
   default_used: string; // what a run with no model chosen will use
   default_note: string | null; // the engine's one line when that is not the default
   accurate: Record<string, string>; // language code -> the model Accurate mode uses here; "*" for every other language
-  accurate_note?: Record<string, string>; // language code -> the engine's line when its fine-tune cannot be had here
+  accurate_download?: Record<string, string>; // same keys: the size ("1.7 GB") its first use still has to download
   models: FitModel[];
 }
 
@@ -235,15 +235,20 @@ export function parseFit(text: string): Fit | null {
   return null;
 }
 
-/** What Accurate mode will do for this language: the engine's own line when the fine-tune cannot be had here. A
- * fine-tune is only promised when the engine said it will use one. */
+/** What Accurate mode will do for this language, and what its first use still has to download. A Thai or Hindi model is
+ * only promised when the engine said it uses one; the sizes are the engine's. */
 export function accurateNote(fit: Fit | null, lang: string): string {
-  const cannot = fit?.accurate_note?.[lang];
-  if (cannot) return cannot;
   const own = fit?.accurate[lang];
-  if (own && own !== fit?.accurate["*"] && lang === "th") return "Thai model for the text. Slower.";
-  if (own && own !== fit?.accurate["*"] && lang === "hi") return "Hindi model for the text. Slower.";
-  return "About 2x slower.";
+  const model = own && own !== fit?.accurate["*"] ? ({ th: "Thai", hi: "Hindi" } as Record<string, string>)[lang] : undefined;
+  const what = model ? `${model} model for the text. Slower.` : "About 2x slower.";
+  const downloads = fit?.accurate_download ?? {};
+  if (lang === "auto") {
+    // the language is not known yet, so say the most that may be needed
+    const largest = Object.values(downloads).sort((a, b) => parseFloat(b) - parseFloat(a))[0];
+    return largest ? `${what} The first run may download another model (up to ${largest}).` : what;
+  }
+  const size = downloads[fit?.accurate[lang] ? lang : "*"];
+  return size ? `${what} The first time, it downloads the model (${size}).` : what;
 }
 
 /** The one thing to tell the person about memory for these options, in the engine's own words, or null. */

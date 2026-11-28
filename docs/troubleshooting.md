@@ -7,6 +7,8 @@ and in the answer an AI app gets. Start with `babelscribe doctor`: it downloads 
 
 ## Downloads
 The first run downloads `whisper-cli` from GitHub and a speech model from Hugging Face (1.6 GB for the default, `turbo`).
+The first `--accurate` run in Thai or Hindi also downloads that language's fine-tune from this project's GitHub releases
+(1.7 GB).
 
 **"the download of ... was interrupted (...); trying again ..."**
 Nothing to do. babelscribe asks again for the part that is missing, as long as new bytes keep arriving.
@@ -44,12 +46,15 @@ Close other programs, or pick the smaller model the message names (`-m small`). 
 The lines after it are whisper-cli's own. Update the graphics driver first. To find out whether the GPU is the cause,
 run the file once on the CPU: `babelscribe FILE --flavor cpu` (slower; not on Apple Silicon).
 
-**"the Thai (or Hindi) fine-tune needs a one-time conversion that this install can't do; using large-v3 ..."**
-Your subtitles are made, with large-v3 instead of the fine-tune. To get the fine-tune, install the converter with pip and
-run one file with `--accurate` (it downloads about 3 GB for Thai, 6 GB for Hindi, and needs about 10 GB of free memory
-while converting Thai):
-`pip install "babelscribe[finetune]"`, then `babelscribe FILE -l th --accurate`. The desktop app and AI apps on the same
-computer use the converted model from then on.
+**"the Thai (or Hindi) fine-tune could not be downloaded; using large-v3 ... Why: ..."**
+Your subtitles are made, with large-v3 instead of the fine-tune, which is less accurate for that language. The part after
+*Why:* is what stopped the download. Put that right and run the file again: what already arrived is not downloaded twice.
+If it says HTTP 404, update babelscribe.
+
+**"the download of model thai-... (or hindi-...) stopped: ... turn accurate mode off (leave out --accurate)."**
+The fine-tune could not be downloaded and large-v3 is not on this computer either, so nothing was written. Check the
+connection (see [Downloads](#downloads)) and run it again to continue. To get subtitles now, turn accurate mode off: the
+default model, `turbo`, is then used.
 
 **It is much slower than expected**
 `babelscribe doctor` (or `babelscribe devices`) shows which GPU is used. With none listed, update the graphics driver;

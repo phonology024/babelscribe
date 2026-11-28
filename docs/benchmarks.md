@@ -68,13 +68,17 @@ of each language. The same clips and scoring for all three columns.
 | Hindi, WER | 28.4% | 23.5% | **11.8%** |
 | Hindi, WER edge-trimmed | 27.5% | 23.1% | 10.3% |
 
-The middle column is what an install that cannot convert the fine-tune does (the desktop app, unless a model was converted
-before). On the CPU build the same clips with the fine-tune gave 9.3% (Thai) and 12.0% (Hindi) in
+The middle column is what accurate mode gives when it has to use large-v3 because the fine-tune cannot be downloaded. On the CPU build the same clips with the fine-tune gave 9.3% (Thai) and 12.0% (Hindi) in
 [this CI run](https://github.com/phonology024/babelscribe/actions/runs/46136717147).
 
-To repeat it (ffmpeg on the PATH; the fine-tunes are downloaded and converted by the first run that needs them):
+The fine-tunes in that table were converted on the test computer with the pinned converter. On 2026-11-29 the same clips
+were run again with the ready-made files babelscribe now downloads (`models-1`), on the same card: Thai 9.00% (edge-trimmed
+8.81%) and Hindi 11.78% (10.34%), the same figures. The other Thai file, `thai-thonburian`, gave 9.29% (8.50%) with
+`--accurate --text-model thai-thonburian`.
+
+To repeat it (ffmpeg on the PATH; the first run that needs a model downloads it):
 ```bash
-pip install "babelscribe[finetune]" jiwer num2words
+pip install babelscribe jiwer num2words
 git clone https://github.com/phonology024/babelscribe && cd babelscribe
 python bench/fleurs.py fetch clips --n 50 --langs th_th,hi_in
 python bench/fleurs.py cli clips --langs th_th,hi_in --tag default

@@ -14,8 +14,8 @@ Use the babelscribe tools; everything runs on the user's own computer and GPU.
      language is Thai or Hindi — it is several times slower, and with the Thai or Hindi fine-tune it makes far fewer
      errors in those two. If the result has `accurate_note`, the fine-tune could not be used: tell the user what it says.
    - `formats` defaults to `srt,txt,json`; add `vtt` for web players. The `json` holds the word timings: to fix names or re-wrap later, edit its text and call `convert_subtitles` instead of transcribing again.
-3. **Tell the user what to expect** before a long run: the first use downloads the speech model (~1.6 GB) and can take
-   a few minutes; after that, about 20x real time on a modern GPU (a 10-minute video in ~30 s), slower with `accurate`.
+3. **Tell the user what to expect** before a long run: the first use downloads the speech model (~1.6 GB), and the
+   first accurate run in Thai or Hindi also that language's fine-tune (~1.7 GB), so it can take a while; after that, about 20x real time on a modern GPU (a 10-minute video in ~30 s), slower with `accurate`.
 4. **Report back** the files written and the device used, and show a short excerpt — not the whole transcript.
 5. **Offer the follow-ups this enables:** fix misspelled names or terms in the .srt (keep every timestamp line
    unchanged), translate the subtitles into another language as a new file, or summarise the content.

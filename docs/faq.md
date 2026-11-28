@@ -13,7 +13,7 @@ Back to the [README](../README.md).
 `babelscribe video.mp4 -l th --accurate` — Pathumma Whisper (NECTEC) for the text plus Whisper turbo for timing:
 CER 9.0% on Google FLEURS (50 clips) vs 15.9% for plain Whisper turbo
 ([how it was measured](benchmarks.md#how-the-thai-and-hindi-figures-were-measured)). Thonburian Whisper is available too (`--text-model thai-thonburian`).
-The Thai and Hindi fine-tunes are converted on your computer once, which needs `pip install "babelscribe[finetune]"`. Without it (the desktop app and the Claude Desktop bundle cannot convert) and with no model converted earlier, `--accurate` uses large-v3, which is less accurate for those two, and says so. A model converted once is used by every babelscribe that shares the models folder.
+The Thai and Hindi fine-tunes are downloaded ready to use (1.7 GB each) the first time `--accurate` needs one, and checked against a pinned SHA-256: there is nothing extra to install, also in the desktop app and the Claude Desktop bundle. When the download is not possible but large-v3 can be used (it is already on your computer, or the file is gone from the server), `--accurate` uses large-v3, which is less accurate for those two, and says so; otherwise it stops, and the next run continues the download. A model you converted with an earlier version is used as it is. Authors, changes and licence (Apache-2.0): [model credits and licences](model-notices.md).
 
 **Can Claude / ChatGPT Codex / Gemini transcribe a video on my computer?**
 Yes — add babelscribe as an MCP server (see [Use it from an AI app](../README.md#use-it-from-an-ai-app-mcp--no-terminal-needed)). Claude Desktop installs it with one click from

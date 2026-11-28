@@ -10,9 +10,10 @@ weaker for low-resource ones. That is what hybrid mode is for — a community fi
 with one line in `babelscribe/models.py` (Thai and Hindi so far). PRs adding fine-tunes for other
 languages are the most valuable contribution.
 
-The Thai and Hindi fine-tunes are converted on your computer once, which needs `pip install "babelscribe[finetune]"`. Without it (the desktop app and the Claude Desktop bundle cannot convert) and with no model converted earlier, `--accurate` uses large-v3, which is less accurate for those two, and says so. A model converted once is used by every babelscribe that shares the models folder.
+The Thai and Hindi fine-tunes are downloaded ready to use (1.7 GB each) the first time `--accurate` needs one, and checked against a pinned SHA-256: there is nothing extra to install, also in the desktop app and the Claude Desktop bundle. When the download is not possible but large-v3 can be used (it is already on your computer, or the file is gone from the server), `--accurate` uses large-v3, which is less accurate for those two, and says so; otherwise it stops, and the next run continues the download. A model you converted with an earlier version is used as it is. Authors, changes and licence (Apache-2.0): [model credits and licences](model-notices.md).
 
 ## Add a language fine-tune
 Add one entry to `FINETUNES` in `babelscribe/models.py` (Hugging Face repo, the full commit id of the version you tested as
 `revision`, the one `weights` file to download, language code, whether it needs beam search) and open a PR. Only that commit is downloaded: some weights are
-pickle files, which can run code when they are loaded.
+pickle files, which can run code when they are loaded. A fine-tune added this way is converted on the user's computer. Offering a ready-made file for it (a
+`prebuilt` checksum) is a separate step: the file has to be published first, and its licence has to allow that.

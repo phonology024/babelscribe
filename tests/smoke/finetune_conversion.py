@@ -4,9 +4,10 @@ finetune-conversion workflow, not by the unit tests.
     python bench/fleurs.py fetch clips --n 3 --langs th_th          # hi_in, vi_vn: the fine-tune's language
     BABELSCRIBE_HOME=empty-folder python tests/smoke/finetune_conversion.py clips/th_th thai-pathumma
 
-1. The command a person types downloads the pinned fine-tune, converter and filter table, converts, quantizes and
-   transcribes. 2. The pins are checked on disk. 3. The converted model alone transcribes each clip and must come close
-   to the reference text (a conversion with wrong weights, tokens or filters writes nonsense or nothing)."""
+1. babelscribe's own conversion downloads the pinned fine-tune, converter and filter table, converts and quantizes.
+   (For the Thai and Hindi fine-tunes babelscribe normally downloads a ready file instead, so the conversion is called
+   by itself.) Then the command a person types transcribes with the result. 2. The pins are checked on disk. 3. The
+   converted model alone transcribes each clip and must come close to the reference text (a conversion with wrong weights, tokens or filters writes nonsense or nothing)."""
 from __future__ import annotations
 
 import json
@@ -54,6 +55,12 @@ def main() -> None:
     model = models.path_for(name)
     check(not model.exists(), "the model is not there yet: this run converts it")
 
+    binary = backend.find_binary(flavor="cpu")
+    check(api._quantizer(binary).is_file(), "whisper-quantize ships next to whisper-cli")
+    models.MODELS.mkdir(parents=True, exist_ok=True)
+    models.convert_finetune(name, ft, model, api._quantizer(binary))
+    check(model.is_file(), "the conversion wrote the model")
+
     first = sorted(refs)[0]
     out = clips / "hybrid"
     # what --accurate does: the fine-tune's text with the default model's (turbo) timing
@@ -63,7 +70,7 @@ def main() -> None:
     text = Path(f"{out}.txt").read_text(encoding="utf-8")
     meta = json.loads(Path(f"{out}.json").read_text(encoding="utf-8"))["meta"]
     print("reference:", refs[first], "\nhybrid:   ", text.strip())
-    check(meta.get("text_model") == name and written_in(lang, text), f"the command converted the fine-tune and wrote text ({lang})")
+    check(meta.get("text_model") == name and written_in(lang, text), f"the command used the converted model and wrote text ({lang})")
     together = cer(plain(refs[first]), plain(text))
     check(together < MAX_CER, f"and that text is right: CER {together:.3f} is below {MAX_CER}")
 
@@ -85,8 +92,6 @@ def main() -> None:
     check(0.8 < size < 2.2, f"the model was quantized to q8_0 ({size:.2f} GB; unquantized would be about 3 GB)")
     check(not list(models.MODELS.glob("*.part")), "no unfinished file is left")
 
-    binary = backend.find_binary(flavor="cpu")
-    check(api._quantizer(binary).is_file(), "whisper-quantize ships next to whisper-cli")
     scores = []
     for key in sorted(refs):
         segs = transcribe.run(binary, model, clips / f"{key}.wav", ft["lang"], 0, ft.get("beam"))

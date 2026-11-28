@@ -163,6 +163,20 @@ def _tell(log: Callable[[str], None], line: str | None) -> None:
         log(line)
 
 
+def _fine_tune(name: str, binary: Path) -> Path:
+    """models.ensure for a text model. Inside shared_setup() a download that failed is not started again for the next
+    file: offline, every file of a folder would otherwise wait through all the retries."""
+    key = ("not downloaded", name)
+    if _shared is not None and key in _shared:
+        raise _shared[key]
+    try:
+        return models.ensure(name, _quantizer(binary))
+    except models.NotDownloaded as e:
+        if _shared is not None:
+            _shared[key] = e
+        raise
+
+
 def _once(fn: Callable[[], bool]) -> Callable[[], bool]:
     box: list[bool] = []
 
@@ -240,20 +254,32 @@ def transcribe_file(
         log(f"language: {lang}")
     beam = 5 if translate and accurate else None
     accurate_note = None
+    # A fine-tune is fetched before the first pass: a download that fails must not cost a finished transcription.
+    tm = _fine_tune(text_model, binary) if text_model else None
     if accurate and not text_model and not translate:
         wanted = models.ACCURATE.get(lang)
-        if wanted and models.usable(wanted, load=True):
-            text_model = wanted                         # fine-tune text + turbo timing
-            _tell(log, mem and ram.warning(text_model, mem[0], ram.media_minutes(src), mem[1]))
-        else:                                           # no fine-tune for the language, or none to be had here
+        missing = None
+        if wanted:
+            try:
+                tm = _fine_tune(wanted, binary)
+                text_model = wanted                     # fine-tune text + turbo timing
+                _tell(log, mem and ram.warning(text_model, mem[0], ram.media_minutes(src), mem[1]))
+            except models.NotDownloaded as e:
+                missing = e
+        if not text_model:                              # no fine-tune for the language, or it could not be had now
             if model == "turbo":
+                # Without a connection (or with a full disk) large-v3 is only a way out when it is already here: its
+                # own 3.1 GB download would be a bigger one than the one that just failed. A 404 is not that case.
+                if missing and not isinstance(missing, models.NotOnServer) and not models.path_for("large-v3").exists():
+                    raise models.NotDownloaded(f"{missing}\nTo transcribe now, less accurately, turn accurate mode off "
+                                               f"(leave out --accurate).")
                 model, beam = "large-v3", 5
                 _tell(log, mem and ram.warning(model, mem[0], ram.media_minutes(src), mem[1]))
                 timing = models.ensure(model, _quantizer(binary))
             elif wanted and models.resolve(model)[0] == "large-v3":
                 beam = 5
-            if wanted:
-                accurate_note = models.accurate_fallback(lang, models.resolve(model)[0])
+            if missing:
+                accurate_note = models.accurate_fallback(lang, models.resolve(model)[0], missing)
                 log(accurate_note)
     t0 = time.time()
     log(f"transcribing with {model} on {gpu['backend']} {gpu['name']} ...")
@@ -277,7 +303,6 @@ def transcribe_file(
         meta["translate"] = "en"
     if text_model:
         _, ft = models.resolve(text_model)
-        tm = models.ensure(text_model, _quantizer(binary))
         log(f"text pass with {text_model} ...")
         if progress:
             more["progress"] = span(first, 100.0)
