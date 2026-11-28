@@ -7,7 +7,23 @@ section into the release's section.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-28
+
+The desktop app: subtitles without a terminal, on Windows, macOS and Linux. Download it from the
+[release page](https://github.com/phonology024/babelscribe/releases/latest). It is not code-signed, so the system warns
+the first time (Windows: *More info*, then *Run anyway*; macOS: *Open Anyway* under Privacy & Security).
+
 ### Added
+- The desktop installers are attached to the GitHub release: `babelscribe-setup.exe`, `babelscribe-macos-arm64.dmg`,
+  `babelscribe-macos-x64.dmg`, `babelscribe-linux-x64.AppImage` and `babelscribe-linux-x64.deb`, with their checksums in
+  `SHA256SUMS-desktop.txt`.
+- Downloads of `whisper-cli` and the models continue where they stopped (a dropped connection, Ctrl+C, *Cancel*), and
+  every model is now checked against a pinned sha256 before it is used.
+- *Connect* also sets up OpenCode (version 2 or newer), with its own `opencode mcp add --global`; *Remove* takes out
+  only babelscribe's entry from OpenCode's settings.
+- Translation also finds colibri (port 8000).
+- "If something goes wrong" in the README, `docs/troubleshooting.md`, and `docs/AI_SETUP.md`: setup steps an AI coding
+  assistant can follow.
 - `--progress-json`: progress, log lines and the result as one JSON object per line on stdout, for programs
   that drive the command line, such as the desktop app (`desktop/`, Windows, first version; see `docs/desktop-app.md`).
 - The desktop app (`desktop/`) also builds for macOS (a `.dmg` for Apple Silicon and one for Intel, ad-hoc signed) and
@@ -39,7 +55,27 @@ section into the release's section.
   models` shows what each model needs, and `babelscribe models --json` (used by the desktop app) says what fits and why not.
   The peak memory of every model is measured and listed in `docs/memory.md`.
 
+### Changed
+- `--accurate` for Thai or Hindi, where the fine-tune cannot be had (the desktop app, the `.mcpb`, an install without the
+  `[finetune]` extra, and no model converted earlier), uses large-v3 and says so, instead of failing.
+- Fine-tunes come from one fixed commit of each repository, and only the files that are read are downloaded (6 GB less
+  for Hindi and for Vietnamese). The converter and the one file it reads from openai/whisper are pinned and checked;
+  `git` is no longer needed.
+- Windows without the Vulkan library (a virtual machine, the basic display driver, some servers) gets the CPU build of
+  whisper-cli, as Linux does. The GPU build is fetched by itself once the library is there.
+
+### Fixed
+- Converting a fine-tune on Linux or macOS ended in `PermissionError: whisper-quantize`.
+- With `--accurate` (hybrid mode), words that the two models spelled differently at the start or end of a stretch of
+  speech came out twice. On 50 FLEURS clips each: Thai CER 10.97% to 9.29%, Hindi WER 14.58% to 12.02% (CPU).
+- An interrupted download, unpacking or model conversion could leave a half-made file that was used from then on.
+- `--flavor cpu` ran the cached Vulkan build; and once a CPU build was cached, it was used even without the flag.
+- `babelscribe llms` and translation no longer crash when something else answers on one of the ports tried.
+- A download that failed github.com's certificate check on some Windows computers is retried with the system's trusted
+  roots, with the check still on.
+
 ### Documentation
+- The accuracy figures are measured with the `babelscribe` command itself, with the setup and the way to repeat them.
 - Shorter README. Full usage, benchmarks, FAQ, languages and the privacy policy moved to `docs/usage.md`,
   `docs/benchmarks.md`, `docs/faq.md`, `docs/languages.md` and `docs/privacy.md`.
 

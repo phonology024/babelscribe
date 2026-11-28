@@ -2,6 +2,7 @@
 usage:
   python bench/fleurs.py fetch DIR [--n 50] [--langs en_us,th_th,...]     # download N test utterances per language
   python bench/fleurs.py run DIR --bin whisper-cli --model ggml.bin --tag NAME [--beam 5] [--langs ...] [--extra "..."]
+  python bench/fleurs.py cli DIR --tag NAME [--langs th_th,hi_in] [--extra=--accurate]   # the babelscribe command itself
   python bench/fleurs.py table DIR [--tags a,b]                             # markdown table of the runs so far
   python bench/fleurs.py rescore DIR --tag NAME                             # re-score saved output after a normaliser change
 Scores: WER for space-separated languages, CER for ja / zh / th / ko / lo / km / my (Whisper paper convention).
@@ -124,6 +125,32 @@ def run(d: Path, a) -> None:
         save(d, a.tag, cfg, disk_hyps(d, cfg))
 
 
+def cli(d: Path, a) -> None:
+    """What a person gets: `babelscribe CLIP -l LANG` (plus --extra) on every clip, scored like everything else.
+    A clip whose output is there already is not run again, so a stopped run continues; delete DIR/cli/TAG to start over.
+    The model, fine-tune and device every clip really used are printed, so that a fallback cannot pass unnoticed."""
+    for cfg in a.langs:
+        refs = json.loads((d / cfg / "refs.json").read_text(encoding="utf-8"))
+        folder = d / "cli" / a.tag / cfg
+        folder.mkdir(parents=True, exist_ok=True)
+        hyps, used = {}, {}
+        for n, key in enumerate(sorted(refs), 1):
+            out = folder / key
+            if not Path(f"{out}.json").exists():
+                subprocess.run([sys.executable, "-m", "babelscribe", str(d / cfg / f"{key}.wav"), "-l", wlang(cfg), "-f", "json",
+                                "-o", str(out), *(a.extra.split() if a.extra else [])], check=True, stdout=subprocess.DEVNULL)
+            result = json.loads(Path(f"{out}.json").read_text(encoding="utf-8"))
+            hyps[key] = " ".join(s["text"] for s in result["segments"])
+            meta = result["meta"]
+            what = f"model {meta.get('model')}, text model {meta.get('text_model') or '-'}, {meta.get('device')}"
+            used[what] = used.get(what, 0) + 1
+            if n % 10 == 0:
+                print(f"  {cfg}: {n}/{len(refs)}", flush=True)
+        for what, count in used.items():
+            print(f"  {cfg}: {count} clip(s) with {what}")
+        save(d, a.tag, cfg, hyps)
+
+
 def disk_hyps(d: Path, cfg: str) -> dict[str, str]:
     refs = json.loads((d / cfg / "refs.json").read_text(encoding="utf-8")); out = {}
     for k in refs:
@@ -152,4 +179,4 @@ if __name__ == "__main__":
     ap.add_argument("--langs", default=",".join(LANGS)); ap.add_argument("--bin"); ap.add_argument("--model"); ap.add_argument("--tag")
     ap.add_argument("--beam", type=int); ap.add_argument("--extra"); ap.add_argument("--tags", help="table: comma list of tags to show")
     a = ap.parse_args(); a.langs = a.langs.split(","); D = Path(a.dir); D.mkdir(parents=True, exist_ok=True)
-    {"fetch": lambda: fetch(D, a.n, a.langs), "run": lambda: run(D, a), "table": lambda: table(D, a.tags), "rescore": lambda: rescore(D, a)}[a.cmd]()
+    {"fetch": lambda: fetch(D, a.n, a.langs), "run": lambda: run(D, a), "cli": lambda: cli(D, a), "table": lambda: table(D, a.tags), "rescore": lambda: rescore(D, a)}[a.cmd]()

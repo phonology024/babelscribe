@@ -29,6 +29,9 @@ use the command line instead.
 | Intel Mac, macOS 13 or newer (CPU only, slower) | `babelscribe-macos-x64.dmg` |
 | Linux x64, Ubuntu 22.04 or newer | `babelscribe-linux-x64.deb`, or `babelscribe-linux-x64.AppImage` |
 
+Check the file against `SHA256SUMS-desktop.txt` from the same release (`Get-FileHash FILE` in PowerShell,
+`shasum -a 256 FILE` on macOS, `sha256sum FILE` on Linux).
+
 The app is not code-signed, so the system warns the first time. The person clicks through it themselves:
 - Windows: *More info*, then *Run anyway*.
 - macOS: try to open it once, then *System Settings > Privacy & Security > Open Anyway*.

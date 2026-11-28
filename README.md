@@ -10,9 +10,29 @@
 **babelscribe turns any audio or video file into subtitles (SRT, VTT) and text, in any of Whisper's 99 languages, on your
 own graphics card — AMD Radeon, NVIDIA, Intel Arc or Apple Silicon — or the CPU. No CUDA needed, no cloud, free (MIT).**
 It runs OpenAI Whisper through [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with Vulkan, CUDA or Metal, and works
-from the command line, from Python, or from AI apps (Claude, Codex, Antigravity, Gemini CLI, Cursor) as an MCP server.
+as a desktop app, from the command line, from Python, or from AI apps (Claude, Codex, Antigravity, Gemini CLI, Cursor) as an MCP server.
 
-## Install
+## Download the app
+No terminal needed: make subtitles, translate them and burn them into a video in a window. Take the file for your
+computer (from the latest release):
+
+| Your computer | Download |
+|---|---|
+| Windows 10 or 11 (64-bit) | [**babelscribe-setup.exe**](https://github.com/phonology024/babelscribe/releases/latest/download/babelscribe-setup.exe) |
+| Mac with Apple Silicon (M1 or newer), macOS 14 or newer | [babelscribe-macos-arm64.dmg](https://github.com/phonology024/babelscribe/releases/latest/download/babelscribe-macos-arm64.dmg) |
+| Intel Mac, macOS 13 or newer (CPU only, slower) | [babelscribe-macos-x64.dmg](https://github.com/phonology024/babelscribe/releases/latest/download/babelscribe-macos-x64.dmg) |
+| Linux x64, Ubuntu 22.04 or newer | [.deb](https://github.com/phonology024/babelscribe/releases/latest/download/babelscribe-linux-x64.deb) · [AppImage](https://github.com/phonology024/babelscribe/releases/latest/download/babelscribe-linux-x64.AppImage) |
+
+The app is not code-signed (a certificate costs money every year), so your system warns you the first time:
+- **Windows** ("Windows protected your PC"): click **More info**, then **Run anyway**. If the browser holds the download
+  back, choose to keep it.
+- **macOS**: open the app once and let macOS refuse, then go to **System Settings → Privacy & Security** and click
+  **Open Anyway**.
+
+Checksums: [SHA256SUMS-desktop.txt](https://github.com/phonology024/babelscribe/releases/latest/download/SHA256SUMS-desktop.txt). More (Linux needs, uninstalling):
+[docs/desktop-app.md](https://github.com/phonology024/babelscribe/blob/main/docs/desktop-app.md#installing).
+
+## Install the command line
 ```bash
 pip install babelscribe          # Python 3.9+
 ```
@@ -89,11 +109,14 @@ GPU: AMD Radeon RX 9070 XT via Vulkan. *default* = `large-v3-turbo`; *accurate* 
 | Test | default | `--accurate` |
 |---|---|---|
 | English TED talk, 19.3 min, WER vs human captions | 48 s (24x) · 1.5% | 107 s (11x) · 1.5% |
-| Thai, Google FLEURS, CER | 15.9% | 8.9% |
-| Hindi, Google FLEURS, WER | 28.4% | 12.6% |
+| Thai, Google FLEURS, CER | 15.9% | 9.0% |
+| Hindi, Google FLEURS, WER | 28.4% | 11.8% |
 | English, Google FLEURS, WER | 6.1% | 5.7% |
 
 The Thai and Hindi fine-tunes are converted on your computer once, which needs `pip install "babelscribe[finetune]"`. Without it (the desktop app and the Claude Desktop bundle cannot convert) and with no model converted earlier, `--accurate` uses large-v3, which is less accurate for those two, and says so. A model converted once is used by every babelscribe that shares the models folder.
+
+Thai and Hindi: measured on 2026-11-28 with the `babelscribe` command, `large-v3-turbo` timing and the q8_0 fine-tune. Without
+the fine-tune (large-v3 instead) the same clips give 11.5% and 23.5% ([how, and how to repeat it](https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured)).
 
 FLEURS: 50 utterances per language. All 16 languages, four TED / TEDx talks, method and the models that were tried and
 not used: [docs/benchmarks.md](https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md).
@@ -106,7 +129,7 @@ community fine-tune (it needs the one-time conversion described under [Results](
 ## ภาษาไทย
 ใช้ผ่าน Claude Desktop ได้โดยไม่ต้องพิมพ์คำสั่ง: โหลด `babelscribe.mcpb` จากหน้า Releases แล้วดับเบิลคลิก จากนั้นพิมพ์ในแชทว่า *"ทำซับไทยให้คลิปล่าสุดในโฟลเดอร์ดาวน์โหลด"*
 ถอดเสียงจากไฟล์เสียงหรือวิดีโอได้ทุกภาษา บนการ์ดจอทุกยี่ห้อ (AMD / NVIDIA / Intel ผ่าน Vulkan, Apple ผ่าน Metal) หรือ CPU
-ภาษาไทยแนะนำ `babelscribe ไฟล์.mp4 -l th --accurate` — ข้อความจาก Pathumma Whisper (NECTEC) ที่ผิดน้อยที่สุดใน FLEURS (CER 8.9% เทียบ turbo 15.9%) + เวลาจาก large-v3-turbo
+ภาษาไทยแนะนำ `babelscribe ไฟล์.mp4 -l th --accurate` — ข้อความจาก Pathumma Whisper (NECTEC) + เวลาจาก large-v3-turbo (วัดบน FLEURS ภาษาไทย 50 ประโยค ด้วยการ์ดจอ: CER 9.0% เทียบกับ turbo 15.9% [วิธีวัด](https://github.com/phonology024/babelscribe/blob/main/docs/benchmarks.md#how-the-thai-and-hindi-figures-were-measured))
 หรือเลือก Thonburian Whisper เอง: `--text-model thai-thonburian`
 โมเดลภาษาไทยต้องแปลงในเครื่องหนึ่งครั้ง โดยติดตั้ง `pip install "babelscribe[finetune]"` ถ้าไม่ได้ติดตั้งส่วนนี้ (แอปเดสก์ท็อปและไฟล์ .mcpb ของ Claude Desktop แปลงเองไม่ได้) และยังไม่เคยแปลงมาก่อน babelscribe จะใช้ large-v3 แทน ซึ่งแม่นน้อยกว่าสำหรับภาษาไทย และจะแจ้งให้ทราบ แปลงครั้งเดียวแล้ว babelscribe ทุกตัวในเครื่องที่ใช้โฟลเดอร์โมเดลเดียวกันจะใช้ได้
 

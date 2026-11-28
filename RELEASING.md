@@ -10,7 +10,7 @@ and later.
 | 3 | `git tag vX.Y.Z && git push origin vX.Y.Z` on the merge commit | you |
 | 4 | PyPI upload | `publish.yml`, job `pypi` (trusted publishing) |
 | 5 | MCP Registry | `publish.yml`, job `registry`, after the version is visible on PyPI |
-| 6 | Binaries + `.mcpb` + `SHA256SUMS` on the GitHub release; Docker image on GHCR | `build-binaries.yml`, `docker.yml` |
+| 6 | Binaries + `.mcpb` + `SHA256SUMS` and the desktop installers + `SHA256SUMS-desktop.txt` on the GitHub release; Docker image on GHCR | `build-binaries.yml`, `desktop.yml`, `docker.yml` |
 | 7 | `python tools/release.py --after-pypi`, packaging PR, merge | you |
 
 ## 1. Bump
@@ -39,7 +39,7 @@ they hash do not exist until step 4. Nobody installs from them before step 7.
 
 ## 3. Tag
 
-Tag the merge commit `vX.Y.Z` and push the tag. The tag starts three workflows. They do not depend on each
+Tag the merge commit `vX.Y.Z` and push the tag. The tag starts four workflows. They do not depend on each
 other except where the table says so:
 
 - `publish.yml`: builds the sdist and wheel, uploads them to PyPI, then waits until PyPI serves that version and
@@ -48,6 +48,10 @@ other except where the table says so:
 - `build-binaries.yml`: builds `whisper-cli` for each platform, transcribes a real file with each build, and
   attaches the zips, `babelscribe.mcpb` and `SHA256SUMS` to the GitHub release.
 - `docker.yml`: builds the image from the tagged source (not from PyPI) and pushes it to GHCR.
+- `desktop.yml`: builds and tests the desktop app on Windows, both Macs and Linux, and attaches `babelscribe-setup.exe`,
+  both `.dmg`, the `.AppImage`, the `.deb` and `SHA256SUMS-desktop.txt`. All five or none: if one system fails, re-run
+  its job and the release job follows. It takes longer than the others, so until it has finished the README's download
+  links, which point at the latest release, find nothing.
 
 The package does not download the binaries of its own tag. It downloads the release named by `BINARY_TAG` in
 `babelscribe/backend.py` and checks the sha256 listed there. To move to newer binaries, change `BINARY_TAG` and
@@ -56,7 +60,8 @@ copy the digests from that release's `SHA256SUMS` in a normal PR, any time after
 ## 4–6. Check
 
 - https://pypi.org/project/babelscribe/ shows X.Y.Z; `pip install -U babelscribe && babelscribe --version`.
-- The GitHub release has six `whisper-cli-*.zip`, `babelscribe.mcpb` and `SHA256SUMS`. Write the release text from
+- The GitHub release has the `whisper-cli-*.zip` builds, `babelscribe.mcpb`, `SHA256SUMS`, the five desktop installers
+  and `SHA256SUMS-desktop.txt`; every download link in the README works. Write the release text from
   the `CHANGELOG.md` section.
 - `docker run --rm ghcr.io/phonology024/babelscribe:X.Y.Z --version`.
 

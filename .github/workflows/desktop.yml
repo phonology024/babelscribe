@@ -1,5 +1,6 @@
 # Desktop app (desktop/, #18): Tauri window + the standalone babelscribe build as its engine.
-# Builds an unsigned installer per system and keeps it as a workflow artifact (not a release):
+# Builds an unsigned installer per system and keeps it as a workflow artifact. On a version tag the five installers and
+# their checksums are also attached to the GitHub release (release-files, release):
 #   windows  babelscribe-setup.exe            (Windows shows "unknown publisher" the first time)
 #   macos    a .dmg for Apple Silicon (Metal) and one for Intel (CPU); ad-hoc signed, no Apple Developer account
 #   linux    an .AppImage and a .deb (x64)
@@ -10,6 +11,7 @@ name: desktop
 on:
   push:
     branches: [main]
+    tags: ["v*"]                 # the paths below are not looked at for a tag: every version tag builds the installers
     paths:
       - "desktop/**"
       - "babelscribe/**"
@@ -397,3 +399,54 @@ jobs:
           path: out/*.png
           retention-days: 30
           if-no-files-found: ignore
+
+  # Runs for pull requests too, so the release's own checks are tried every time the installers are built: all five are
+  # there and whole, nothing else, and they get a checksum file. On a tag it also holds the tag to the version.
+  release-files:
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: release, pattern: "babelscribe-*", merge-multiple: true }
+      - name: All five installers, and their checksums
+        env:
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: |
+          python desktop/scripts/release_files.py release --tag "$TAG"
+          (cd release && sha256sum -c SHA256SUMS-desktop.txt)
+          ls -l release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-checksums
+          path: release/SHA256SUMS-desktop.txt
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    needs: release-files
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    # build-binaries.yml attaches to the same release when the same tag arrives: one at a time, so only one creates it
+    concurrency: { group: "github-release-${{ github.ref }}", cancel-in-progress: false }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: release, pattern: "babelscribe-*", merge-multiple: true }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: release, name: desktop-checksums }
+      - name: The files are the ones that were checked
+        run: cd release && sha256sum -c SHA256SUMS-desktop.txt
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            release/babelscribe-setup.exe
+            release/babelscribe-macos-arm64.dmg
+            release/babelscribe-macos-x64.dmg
+            release/babelscribe-linux-x64.AppImage
+            release/babelscribe-linux-x64.deb
+            release/SHA256SUMS-desktop.txt
+

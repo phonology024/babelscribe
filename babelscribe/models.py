@@ -46,12 +46,12 @@ FINETUNES = {
         "repo": "nectec/Pathumma-whisper-th-large-v3", "revision": "6d5e4f2fc7fc2c05447b3626dd346b1793682eb9",
         "weights": "model.safetensors",
         "lang": "th", "beam": 5, "timestamps": False,
-        "note": "Pathumma Whisper by NECTEC (Thai) — lowest Thai CER on FLEURS"},
+        "note": "Pathumma Whisper by NECTEC (Thai) — what --accurate uses for Thai"},
     "hindi-vasista": {
         "repo": "vasista22/whisper-hindi-large-v2", "revision": "f98540cee2b8cba5b3f7d1b123608dda0a5f5a95",
         "weights": "pytorch_model.bin",
         "lang": "hi", "beam": 5, "timestamps": False,
-        "note": "Hindi fine-tune of large-v2 (Speech Lab, IIT Madras) — halves Hindi WER on FLEURS"},
+        "note": "Hindi fine-tune of large-v2 (Speech Lab, IIT Madras) — less than half of turbo's word errors on FLEURS"},
     "vietnamese-toantam": {
         "repo": "toantam1290/whisper-large-v3-vietnamese", "revision": "3d446d9dc7c7292a98262a825b6f25065a015e0c",
         "weights": "model.safetensors",
