@@ -118,7 +118,7 @@ def test_a_fine_tune_without_a_ready_file_is_still_converted(world, monkeypatch)
 
 @pytest.mark.parametrize("name", ["thai-pathumma", "hindi-vasista"])
 def test_a_model_that_is_already_here_wins_and_nothing_is_asked_for(world, name):
-    """Converted on this computer by 0.6.0 (its bytes differ from the ready file's), or downloaded earlier."""
+    """Converted on this computer by an earlier babelscribe (other bytes than the ready file), or downloaded."""
     models.path_for(name).write_bytes(b"converted earlier")
     world.offline()
     r = world.go(accurate=True, lang=name[:2] if name.startswith("th") else "hi")
