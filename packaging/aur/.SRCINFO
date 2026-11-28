@@ -15,6 +15,6 @@ pkgbase = babelscribe
 	depends = ffmpeg
 	optdepends = python-pythainlp: Thai word boundaries in hybrid mode
 	source = babelscribe-0.6.1.tar.gz::https://files.pythonhosted.org/packages/source/b/babelscribe/babelscribe-0.6.1.tar.gz
-	sha256sums = 1662eb3517a8d8cc07495e66f818a8a0cbdd58bdf7dd59f583cc4bcc7e8eacf7
+	sha256sums = ed406871bb287d4f4a6fb2bf7295cebb7102f97c12ee018c90794444a610798c
 
 pkgname = babelscribe
