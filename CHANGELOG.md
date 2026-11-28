@@ -7,6 +7,11 @@ section into the release's section.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-29
+
+The Thai and Hindi models of accurate mode now work everywhere, the desktop app included, with nothing extra to install.
+The first accurate run in either language downloads that model (1.7 GB).
+
 ### Changed
 - `--accurate` for Thai and Hindi no longer needs the one-time conversion: the fine-tune is downloaded ready to use
   (1.7 GB, once) from the `models-1` pre-release, continues where it stopped, and is installed only if it matches its
