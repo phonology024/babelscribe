@@ -39,7 +39,7 @@ they hash do not exist until step 4. Nobody installs from them before step 7.
 
 ## 3. Tag
 
-Tag the merge commit `vX.Y.Z` and push the tag. The tag starts four workflows. They do not depend on each
+Tag the merge commit `vX.Y.Z` and push the tag. The tag starts five workflows (and `ci`). They do not depend on each
 other except where the table says so:
 
 - `publish.yml`: builds the sdist and wheel, uploads them to PyPI, then waits until PyPI serves that version and
@@ -47,15 +47,20 @@ other except where the table says so:
   upload dist/*`) and re-run the `registry` job: it only needs the version to be on PyPI, however it got there.
 - `build-binaries.yml`: builds `whisper-cli` for each platform, transcribes a real file with each build, and
   attaches the zips, `babelscribe.mcpb` and `SHA256SUMS` to the GitHub release.
+- `build-standalone.yml`: attaches the standalone Windows zip (no Python needed) and its `.sha256`.
 - `docker.yml`: builds the image from the tagged source (not from PyPI) and pushes it to GHCR.
 - `desktop.yml`: builds and tests the desktop app on Windows, both Macs and Linux, and attaches `babelscribe-setup.exe`,
   both `.dmg`, the `.AppImage`, the `.deb` and `SHA256SUMS-desktop.txt`. All five or none: if one system fails, re-run
-  its job and the release job follows. It takes longer than the others, so until it has finished the README's download
+  its job and the release job follows (a "Resource busy" from macOS while making a `.dmg` is retried by itself, twice). It takes longer than the others, so until it has finished the README's download
   links, which point at the latest release, find nothing.
 
 The package does not download the binaries of its own tag. It downloads the release named by `BINARY_TAG` in
 `babelscribe/backend.py` and checks the sha256 listed there. To move to newer binaries, change `BINARY_TAG` and
 copy the digests from that release's `SHA256SUMS` in a normal PR, any time after step 6.
+
+The three workflows that attach files (`build-standalone`, `build-binaries`, `desktop`) take turns at the release, in
+whatever order they finish. The `ci` run on the tag turns red once PyPI serves the version, because the tagged files
+still have the old packaging hashes: step 7 fixes `main`, so do it right away.
 
 ## 4–6. Check
 

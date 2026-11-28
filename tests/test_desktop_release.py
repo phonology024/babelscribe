@@ -71,9 +71,13 @@ def test_the_download_links_are_exactly_the_files_a_release_gets(page):
     assert linked == {*rf.INSTALLERS, rf.SUMS}
 
 
-def test_only_a_tag_publishes_after_all_builds_and_the_two_release_jobs_take_turns():
+def workflows():
     yaml = pytest.importorskip("yaml")
-    desktop = yaml.safe_load(WORKFLOW)
+    return {p.name: yaml.safe_load(p.read_text(encoding="utf-8")) for p in sorted((ROOT / ".github/workflows").glob("*.yml"))}
+
+
+def test_only_a_tag_publishes_the_installers_after_all_builds():
+    desktop = workflows()["desktop.yml"]
     on = desktop.get("on", desktop.get(True))
     assert on["push"]["tags"] == ["v*"]
     jobs = desktop["jobs"]
@@ -81,5 +85,31 @@ def test_only_a_tag_publishes_after_all_builds_and_the_two_release_jobs_take_tur
     release = jobs["release"]
     assert release["needs"] == "release-files" and release["if"] == "startsWith(github.ref, 'refs/tags/v')"
     assert desktop["permissions"] == {"contents": "read"} and release["permissions"] == {"contents": "write"}
-    binaries = yaml.safe_load((ROOT / ".github/workflows/build-binaries.yml").read_text(encoding="utf-8"))["jobs"]["release"]
-    assert release["concurrency"] == binaries["concurrency"] and release["concurrency"]["cancel-in-progress"] is False
+
+
+def test_every_job_that_attaches_to_the_release_takes_its_turn_and_none_is_cancelled_for_waiting():
+    """With one pending place (GitHub's default) a third job cancels the one that waits: queue: max is what makes a
+    shared group safe for three."""
+    attaching = {(file, name): job for file, w in workflows().items() for name, job in w["jobs"].items()
+                 if any("action-gh-release" in str(s.get("uses", "")) or "gh release" in str(s.get("run", ""))
+                        for s in job.get("steps", []))}
+    assert sorted(attaching) == [("build-binaries.yml", "release"), ("build-standalone.yml", "release"),
+                                 ("desktop.yml", "release")]
+    for key, job in attaching.items():
+        assert job["concurrency"] == {"group": "github-release-${{ github.ref }}", "cancel-in-progress": False,
+                                      "queue": "max"}, key
+        assert job["permissions"] == {"contents": "write"}, key
+
+
+def test_the_standalone_build_itself_cannot_write_and_its_zip_is_checked_before_it_is_attached():
+    w = workflows()["build-standalone.yml"]
+    assert w["permissions"] == {"contents": "read"} and "permissions" not in w["jobs"]["windows"]
+    release = w["jobs"]["release"]
+    assert release["needs"] == "windows" and release["if"] == "startsWith(github.ref, 'refs/tags/v')"
+    assert any("sha256sum -c" in str(s.get("run", "")) for s in release["steps"])
+
+
+def test_the_dmg_build_goes_through_the_retry_script():
+    step = next(s for s in workflows()["desktop.yml"]["jobs"]["macos"]["steps"] if "ad-hoc signed)" in str(s.get("name")))
+    assert step["run"].startswith("bash scripts/retry_resource_busy.sh npx tauri build ")
+    assert WORKFLOW.count("retry_resource_busy.sh") == 1, "only the step that makes the .dmg"
