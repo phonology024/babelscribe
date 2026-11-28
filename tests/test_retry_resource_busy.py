@@ -8,7 +8,7 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "desktop" / "scripts" / "retry_resource_busy.sh"
 BUSY = ("Error failed to bundle project: error running bundle_dmg.sh: `failed to run bundle_dmg.sh: "
-        "hdiutil: create failed - Resource busy`")           # as seen on the v0.6.0 tag, macOS x64
+        "hdiutil: create failed - Resource busy`")           # as the Intel Mac job printed it on a release tag
 
 pytestmark = pytest.mark.skipif(os.name == "nt" or not shutil.which("bash"), reason="runs on the Macs: needs a POSIX bash")
 
@@ -22,7 +22,7 @@ def run(tmp_path, outcomes):
         (tmp_path / f"said{i}").write_text(said + "\n", encoding="utf-8")
         lines.append(f'  {i}) cat "{tmp_path}/said{i}" >&2; exit {code} ;;')
     lines += ['  *) echo "ran too often"; exit 99 ;;', "esac"]
-    fake.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    fake.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))      # LF on every system, and Python 3.9 can
     p = subprocess.run(["bash", str(SCRIPT), "bash", str(fake), "build", "--config", '{"a": "b c"}'], capture_output=True,
                        text=True, env={**os.environ, "RETRY_WAIT": "0"}, timeout=60)
     return p.returncode, p.stdout + p.stderr, int((tmp_path / "n").read_text())
