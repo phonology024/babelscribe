@@ -9,7 +9,7 @@
     {
       "name": "babelscribe",
       "source": "./plugin",
-      "description": "Turn audio and video files into subtitles (SRT/VTT) and text in 99 languages, using your own AMD, NVIDIA, Intel or Apple GPU. Runs locally; nothing is uploaded.",
+      "description": "Turn audio and video files on your computer into subtitles (SRT/VTT) and text in 99 languages, using your own AMD, NVIDIA, Intel or Apple GPU. Accurate mode has Thai and Hindi models. Runs locally; nothing is uploaded. babelscribe also has a desktop app.",
       "category": "productivity",
       "tags": ["transcription", "subtitles", "speech-to-text", "whisper", "offline", "gpu"]
     }
