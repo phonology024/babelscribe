@@ -4,7 +4,7 @@
   "display_name": "babelscribe — local speech-to-text",
   "version": "0.6.1",
   "description": "Transcribe audio and video into subtitles on your own GPU (AMD, NVIDIA, Intel, Apple) in 99 languages. Nothing is uploaded.",
-  "long_description": "Ask Claude to make subtitles or a transcript from any audio/video file on your computer. babelscribe runs whisper.cpp locally on your graphics card (Vulkan / CUDA / Metal) or CPU, writes .srt / .txt next to the file, and hands the text back so Claude can proofread names, translate or summarise it. Use accurate mode for fewer errors; for Thai and Hindi it downloads a community fine-tune the first time (~1.7 GB, Apache-2.0, credits in the project's docs/model-notices.md). The first run downloads the speech model (~1.6 GB).",
+  "long_description": "Ask Claude to make subtitles or a transcript from any audio/video file on your computer. babelscribe runs whisper.cpp locally on your graphics card (Vulkan / CUDA / Metal) or CPU, writes .srt / .txt next to the file, and hands the text back so Claude can proofread names, translate or summarise it. Use accurate mode for fewer errors; for Thai and Hindi it downloads a community fine-tune the first time (~1.7 GB, Apache-2.0, credits in the project's docs/model-notices.md). The first run downloads the speech model (~1.6 GB). It can also burn the subtitles into a copy of a video, and translate them with a model server you run on this computer. babelscribe also has a desktop app for Windows, macOS and Linux, on the project's releases page.",
   "author": {
     "name": "phonology024",
     "url": "https://github.com/phonology024"
@@ -48,6 +48,18 @@
     {
       "name": "transcribe_folder",
       "description": "Transcribe every audio/video file in a folder and return one summary"
+    },
+    {
+      "name": "convert_subtitles",
+      "description": "Re-wrap or re-export subtitles from the saved .json, without transcribing again"
+    },
+    {
+      "name": "burn_subtitles",
+      "description": "Draw the subtitles onto a copy of a video (plain, karaoke or shorts style)"
+    },
+    {
+      "name": "translate_subtitles",
+      "description": "Translate subtitles with a local LLM, keeping the timing"
     },
     {
       "name": "find_media",

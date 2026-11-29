@@ -7,6 +7,14 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Fixed
+- The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says
+  that translating sends the subtitle text to the model server on your computer.
+
+### Changed
+- The descriptions in the MCP Registry entry, the Claude Desktop bundle and the Claude Code plugin mention the desktop
+  app and accurate mode's Thai and Hindi models.
+
 ## [0.6.1] - 2026-11-29
 
 The Thai and Hindi models of accurate mode now work everywhere, the desktop app included, with nothing extra to install.
