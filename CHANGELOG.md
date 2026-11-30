@@ -7,6 +7,10 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Added
+- Linux on arm64 (Raspberry Pi 5, ARM servers): babelscribe now downloads the prebuilt `whisper-cli` (CPU) by
+  itself, and the Docker image is also built for `linux/arm64`.
+
 ### Fixed
 - The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says
   that translating sends the subtitle text to the model server on your computer.

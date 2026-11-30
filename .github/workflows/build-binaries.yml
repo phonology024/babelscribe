@@ -5,13 +5,16 @@
 #   linux-x64-cuda      NVIDIA (CUDA) on Linux
 #   macos-arm64-metal   Apple Silicon
 #   *-cpu               any machine without a usable GPU
-#   linux-arm64-cpu     Raspberry Pi 5, ARM servers, Docker on Apple Silicon   } built by releases made after these
-#   macos-x64-cpu       Intel Macs                                             } rows were added. babelscribe starts using them
-#                       when backend.py lists them (ASSETS, and the pinned digests) for a release that has them.
+#   linux-arm64-cpu     Raspberry Pi 5, ARM servers, Docker on Apple Silicon
+#   macos-x64-cpu       Intel Macs
+#   windows-arm64-cpu   Windows on Arm. babelscribe does not download it yet: backend.py lists a build (ASSETS and its
+#                       pinned digest) only once a release carries it.
 name: build-binaries
 on:
   push:
     tags: ["v*"]
+  pull_request:                      # a change to this file builds and tries every build; nothing is released
+    paths: [".github/workflows/build-binaries.yml"]
   workflow_dispatch:
     inputs:
       whisper_ref: { description: "whisper.cpp tag/branch", default: "v1.9.4" }
@@ -27,6 +30,8 @@ jobs:
         include:
           - { os: windows-latest, name: windows-x64-vulkan, cmake: "-DGGML_VULKAN=ON" }
           - { os: windows-latest, name: windows-x64-cpu,    cmake: "" }
+          # Windows on Arm. ggml does not build for arm64 with MSVC's compiler, so with clang (ClangCL).
+          - { os: windows-11-arm, name: windows-arm64-cpu,  cmake: "-A ARM64 -T ClangCL -DGGML_NATIVE=OFF" }
           - { os: ubuntu-22.04,   name: linux-x64-vulkan,   cmake: "-DGGML_VULKAN=ON" }
           - { os: ubuntu-22.04,   name: linux-x64-cuda,     cmake: "-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES='61;70;75;80;86;89;90'", container: "nvidia/cuda:12.6.3-devel-ubuntu22.04" }
           - { os: ubuntu-22.04,   name: linux-x64-cpu,      cmake: "" }

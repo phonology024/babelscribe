@@ -1,5 +1,6 @@
-# Build the Docker image (docker/Dockerfile, CPU, linux/amd64), check that it runs, and on a version tag push it
-# to ghcr.io/<owner>/babelscribe:<version> and :latest. Pull requests that touch the image only build and test it.
+# Build the Docker image (docker/Dockerfile, CPU) for linux/amd64 and linux/arm64, each on a runner of its own kind,
+# check that it runs, and on a version tag push both under ghcr.io/<owner>/babelscribe:<version> and :latest, which then
+# give each computer its own. Pull requests that touch the image only build and test it.
 name: docker
 on:
   push:
@@ -10,7 +11,12 @@ on:
 
 jobs:
   image:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
     permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v4
@@ -33,15 +39,33 @@ jobs:
           cat media/jfk.srt
           grep -qi "country" media/jfk.srt
 
-      - name: Push to GHCR
+      - name: The image is built for this kind of computer
+        run: test "$(docker image inspect babelscribe --format '{{.Architecture}}')" = "${{ matrix.arch }}"
+
+      - name: Push this kind to GHCR
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag babelscribe "$image:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
+          docker push "$image:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
+
+  # one name for both: only when every kind built, ran and was pushed
+  publish:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { packages: write }
+    steps:
+      - name: <version> and latest, for amd64 and arm64
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           image=ghcr.io/${GITHUB_REPOSITORY,,}
           version=${GITHUB_REF_NAME#v}
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag babelscribe "$image:$version"
-          docker tag babelscribe "$image:latest"
-          docker push "$image:$version"
-          docker push "$image:latest"
+          docker buildx imagetools create -t "$image:$version" -t "$image:latest" "$image:$version-amd64" "$image:$version-arm64"
+          docker buildx imagetools inspect "$image:$version" | tee manifest.txt
+          grep -q "linux/amd64" manifest.txt && grep -q "linux/arm64" manifest.txt

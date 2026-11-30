@@ -52,7 +52,7 @@ HISTORY: dict[str, list[str]] = {
     "CHANGELOG.md": ["{v}"],
     "ROADMAP.md": ["| **{v}** |", "({v}+)"],
     "docs/llms-full.txt": ["| **{v}** |", "({v}+)"],
-    "docker/README.md": ["for {v} or earlier", "after {v},"],
+    "docker/README.md": ["for {v} or earlier", "after {v},", "after {v} hold both"],
     "packaging/aur/README.md": ["babelscribe-{v}-1-any.pkg.tar.zst"],
     "packaging/homebrew/README.md": ["babelscribe/{v}:", "for {v} ", "`{v}`"],
     # BINARY_TAG, and the one build pinned to the release that first carried it (backend.LATER)
