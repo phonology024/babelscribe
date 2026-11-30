@@ -19,14 +19,13 @@ COPY pyproject.toml README.md LICENSE /src/
 COPY babelscribe /src/babelscribe
 RUN pip install --no-cache-dir /src && rm -rf /src
 
-# Default CPU: it runs anywhere, and a Vulkan build without a passed-through GPU cannot load libvulkan.so.1.
-# For a GPU host see docker/README.md.
+# Default CPU: it runs anywhere. For a host with a GPU, build the Vulkan variant (docker/README.md).
 ARG BABELSCRIBE_FLAVOR=cpu
 
-# The Vulkan build links against the Vulkan loader, which python:3.11-slim does not ship. Installing it here
-# means a --build-arg BABELSCRIBE_FLAVOR=vulkan image actually starts instead of failing at exec time.
+# The Vulkan build links against the Vulkan loader, which python:3.11-slim does not ship, and the loader finds a GPU
+# only through a driver inside the image: Mesa's, for AMD and Intel cards (`docker run --device /dev/dri`).
 RUN if [ "$BABELSCRIBE_FLAVOR" = "vulkan" ]; then \
-      apt-get update -qq && apt-get install -y -qq --no-install-recommends libvulkan1 \
+      apt-get update -qq && apt-get install -y -qq --no-install-recommends libvulkan1 mesa-vulkan-drivers \
       && rm -rf /var/lib/apt/lists/*; \
     fi
 

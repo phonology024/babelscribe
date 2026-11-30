@@ -2,22 +2,25 @@
 
 For servers, NAS boxes and anything else where installing Python, ffmpeg and a whisper.cpp build is a chore.
 
-## Build it
+## Get it
 
-There is no published image for 0.4.0 or earlier, so build it from a checkout (about a minute):
+```bash
+docker pull ghcr.io/phonology024/babelscribe        # CPU, linux/amd64
+```
+
+`ghcr.io/phonology024/babelscribe:<version>` and `:latest` are public. `.github/workflows/docker.yml` builds each from
+its version tag and checks that it transcribes a file before it is pushed. With the published image, write
+`ghcr.io/phonology024/babelscribe` where the commands below say `babelscribe`.
+
+Or build it from a checkout (about a minute):
 
 ```bash
 git clone https://github.com/phonology024/babelscribe && cd babelscribe
 docker build -t babelscribe -f docker/Dockerfile .
 ```
 
-The image is built from the checkout itself, so it is the version you cloned. The build downloads the
-`whisper-cli` release asset and fails if this platform has none, so a broken image never gets built.
-linux/amd64 only: no `linux-arm64` whisper-cli is published yet.
-
-From the first version tag after 0.4.0, `.github/workflows/docker.yml` builds the same image, checks that it
-transcribes a file, and pushes it to `ghcr.io/phonology024/babelscribe:<version>`. Until that has run once, the
-`docker run` lines below only work with the image you built.
+An image built this way is the version you cloned. The build downloads the `whisper-cli` release asset and fails if
+this platform has none, so a broken image never gets built.
 
 ## Use it
 
@@ -55,17 +58,25 @@ docker run --rm -it -v "$PWD:/media" -v babelscribe-models:/models --entrypoint 
 
 `whisper-cli` itself is baked into the image, not the volume.
 
-## GPU
+## GPU (AMD and Intel, Linux)
 
-The default build is **CPU**: it runs anywhere, and a Vulkan build without a passed-through GPU fails with
-`libvulkan.so.1: cannot open shared object file`. If you have an AMD/Intel/NVIDIA card and want it used, build
-the Vulkan variant and give the container the device:
+The default image is **CPU**: it runs anywhere. The Vulkan image holds Mesa's drivers for AMD and Intel cards; give the
+container the card with `--device /dev/dri`:
+
+```bash
+docker run --rm --device /dev/dri \
+  -v "$PWD:/media" -v babelscribe-models:/models ghcr.io/phonology024/babelscribe:vulkan talk.mp4
+docker run --rm --device /dev/dri -v babelscribe-models:/models \
+  ghcr.io/phonology024/babelscribe:vulkan devices        # your card should be listed as a vulkan device
+```
+
+`:vulkan` and `:<version>-vulkan` are published from the first version tag after 0.6.1, and until then, or to build it
+yourself:
 
 ```bash
 docker build --build-arg BABELSCRIBE_FLAVOR=vulkan -t babelscribe:vulkan -f docker/Dockerfile .
-docker run --rm --device /dev/dri \
-  -v "$PWD:/media" -v babelscribe-models:/models babelscribe:vulkan talk.mp4
 ```
 
-`--device /dev/dri` is what makes the host GPU visible. The Vulkan variant has only been checked to start
-(`whisper-cli --help` loads); nobody has measured it on a GPU inside a container yet.
+linux/amd64 only. With no card passed through it works on the CPU. It is tested without a GPU, through Vulkan on Mesa's
+software device (`.github/workflows/docker-vulkan.yml`); **nobody has run or timed it on a real card yet**. NVIDIA cards
+need NVIDIA's own driver files inside the container, which this image does not set up.

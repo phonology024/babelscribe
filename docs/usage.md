@@ -155,13 +155,13 @@ The MCP tools use the `turbo` model (1.6 GB), or a smaller one when the computer
 `"env": {"BABELSCRIBE_MODEL": "small"}` in the JSON above.
 
 ## Docker
-No Python, ffmpeg or whisper.cpp on the host — the image has them, and the model is cached in a volume. There is no
-published image yet, so build it from a checkout, then run it on the folder that holds your media:
+No Python, ffmpeg or whisper.cpp on the host — the image has them, and the model is cached in a volume. Run it on the
+folder that holds your media:
 ```bash
-docker build -t babelscribe -f docker/Dockerfile .
-docker run --rm -v "$PWD:/media" -v babelscribe-models:/models babelscribe talk.mp4   # writes talk.srt next to the input
+docker run --rm -v "$PWD:/media" -v babelscribe-models:/models ghcr.io/phonology024/babelscribe talk.mp4   # writes talk.srt next to the input
 ```
-CPU by default, linux/amd64; a Vulkan image for GPU hosts is one `--build-arg` away. Details: [docker/README.md](../docker/README.md).
+CPU by default, linux/amd64. For AMD and Intel GPUs on Linux there is a Vulkan image. Both, and building them yourself:
+[docker/README.md](../docker/README.md).
 
 ## Prebuilt binaries
 `.github/workflows/build-binaries.yml` builds `whisper-cli` + `whisper-quantize` for every row of the table in [How it works](#how-it-works) and attaches
