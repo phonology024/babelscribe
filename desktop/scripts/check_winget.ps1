@@ -30,6 +30,17 @@ function Finish {
   if ($script:failed.Count) { throw ("$($script:failed.Count) check(s) failed:`n  " + ($script:failed -join "`n  ")) }
 }
 
+function Save-Screen($path) {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+  $g.Dispose(); $bmp.Dispose()
+}
+$script:shots = 0
+
 # winget with a time limit: a window nobody can click must fail the check, not hang the job
 function Invoke-Winget([string[]] $arguments, [int] $seconds = 600) {
   $out = Join-Path $work "winget.out"; $err = Join-Path $work "winget.err"
@@ -41,6 +52,8 @@ function Invoke-Winget([string[]] $arguments, [int] $seconds = 600) {
   if (-not $done) {
     Write-Host "winget did not finish in $seconds s. Windows open:"
     Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "   $($_.ProcessName): $($_.MainWindowTitle)" }
+    $script:shots++
+    try { Save-Screen (Join-Path $work "stuck-$($script:shots).png") } catch { Write-Host "no screenshot: $_" }
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
     Get-Process | Where-Object { $_.ProcessName -match "^(Un_[A-Z]|uninstall|babelscribe-setup)" } | Stop-Process -Force -ErrorAction SilentlyContinue
   }
@@ -109,6 +122,13 @@ Get-ChildItem $new -Filter *.yaml | ForEach-Object {
   $text = $text -replace "InstallerSha256: [0-9A-Fa-f]{64}", "InstallerSha256: $oldSha"
   Set-Content (Join-Path $old $_.Name) $text -Encoding ascii
 }
+
+# ---- 0. what Windows does with a local manifest -----------------------------------------------------------------------
+Write-Host "`n== 0. install from the local manifest with Windows as it comes"
+$r = Invoke-Winget (@("install", "--manifest", $new, "--accept-package-agreements") + $quiet) 150
+Write-Host "result: finished $($r.Done), exit $($r.Code), Apps list '$(Installed-Version)'"
+Clear-Install
+$env:SEE_MASK_NOZONECHECKS = "1"           # this process and what it starts, on this throw-away runner
 
 # ---- 1. a clean install --------------------------------------------------------------------------------------------
 Write-Host "`n== 1. clean install of $version"
