@@ -14,6 +14,8 @@ Vulkan SDK yourself. babelscribe downloads a prebuilt `whisper-cli` for your sys
 | NVIDIA on Linux (alternative) | CUDA | `linux-x64-cuda` (`--flavor cuda`) |
 | AMD / NVIDIA / Intel GPU on Linux | Vulkan | `linux-x64-vulkan` |
 | Apple Silicon | Metal | `macos-arm64-metal` |
+| Intel Mac | CPU | `macos-x64-cpu` (chosen by itself) |
+| Linux on arm64 (Raspberry Pi 5, ARM servers) | CPU | `linux-arm64-cpu` (chosen by itself) |
 | No usable GPU | CPU | `*-cpu` (`--flavor cpu`; chosen by itself where the Vulkan library is missing) |
 
 ## Features

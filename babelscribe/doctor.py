@@ -103,7 +103,8 @@ def collect_report() -> tuple[list[tuple[str, str]], str]:
             except (OSError, subprocess.SubprocessError) as exc:
                 checks.append(("GPU backends", f"Could not inspect devices: {exc}"))
         else:
-            why = f"; {backend.no_vulkan_notice()}" if backend.vulkan_loader_missing() else ""
+            missing = backend.default_gpu_build() == "vulkan" and backend.vulkan_loader_missing()
+            why = f"; {backend.no_vulkan_notice()}" if missing else ""
             checks.append(("whisper-cli", f"Found at {binary}, but --help exited with {result.returncode}{why}"))
     except FileNotFoundError:
         checks.append(("whisper-cli", "Not found; no download was attempted"))
