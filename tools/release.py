@@ -65,6 +65,7 @@ HISTORY: dict[str, list[str]] = {
     "docker/README.md": ["for {v} or earlier", "after {v},"],
     "packaging/aur/README.md": ["babelscribe-{v}-1-any.pkg.tar.zst"],
     "packaging/README.md": ["The {v} installer"],
+    "docs/desktop-app.md": ["(Installers up to {v} do not"],
     "packaging/homebrew/README.md": ["babelscribe/{v}:", "for {v} ", "`{v}`"],
     # BINARY_TAG, and the one build pinned to the release that first carried it (backend.LATER)
     "babelscribe/backend.py": ['BINARY_TAG = "v{v}"', '"whisper-cli-macos-x64-cpu.zip": ("v{v}"'],

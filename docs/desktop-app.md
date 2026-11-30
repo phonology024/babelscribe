@@ -78,6 +78,12 @@ into `%LOCALAPPDATA%\babelscribe`, with a Start menu shortcut and a desktop shor
 folder. *Settings > Apps* lists it as "babelscribe" and uninstalls it completely. For scripts: `/S` installs silently
 (add `/R` to start the app afterwards).
 
+**Quit your AI apps before updating or uninstalling.** An AI app that is connected to babelscribe keeps
+`babelscribe-mcp.exe` running, and its files cannot be replaced or removed then. The setup and the uninstaller change
+nothing while a file is in use: they say so, with *Retry* and *Cancel* (a silent run ends with exit code 32). They do
+not close the AI app for you. An update that fails part way puts the old version back. (Installers up to 0.6.1 do not
+check this: update them with your AI apps closed.)
+
 ### macOS
 
 `babelscribe-macos-arm64.dmg` is for Apple Silicon (macOS 14 or newer; the GPU is used through Metal),
@@ -157,7 +163,10 @@ Silicon the Metal build, Intel Macs the CPU build. Each download is checked agai
   `SHA256SUMS-desktop.txt` are attached to the GitHub release.
   - `windows-latest`: installs the NSIS installer silently and checks the files, the Start menu shortcut and the *Apps*
     entry, uninstalls it silently and checks that nothing is left, installs it once more the way a double-click does
-    (with screenshots).
+    (with screenshots). For pull requests it also runs `desktop/scripts/check_installer_in_use.ps1` (a file in use with
+    its *Retry* / *Cancel* box, a failed and a stopped install, the quiet uninstall, the uninstall window with its button
+    clicked, a chosen folder) and `check_winget.ps1` with the installer it built (see
+    [packaging/README.md](../packaging/README.md#winget--the-desktop-app)).
   - `macos-15` (Apple Silicon) and `macos-15-intel`: mounts the `.dmg`, copies the app to `/Applications`, verifies
     the ad-hoc signature, starts the app and quits it the way Cmd+Q does.
   - `ubuntu-22.04`: `apt install` of the `.deb` and its dependencies, the AppImage (unpacked, and started), the app

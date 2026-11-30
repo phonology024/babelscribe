@@ -65,6 +65,7 @@ function Invoke-SetupAndCancel($shot) {
   $null = $p.Handle
   $box = Wait-Window $inUseBox
   Check ($null -ne $box) "the installer says another program is using babelscribe"
+  Start-Sleep -Seconds 2                            # time to be drawn, for the picture
   Save-Screen (Join-Path $Shots "$shot.png")
   if ($box) {
     Check ($box.Text -match "babelscribe-mcp\.exe|_internal") "the box names a file in use"
