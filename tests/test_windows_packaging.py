@@ -139,6 +139,10 @@ def test_the_installer_and_the_manifest_agree_about_files_in_use_and_the_quiet_u
     assert re.search(rf"InstallerReturnCode: {code}\n\s+ReturnResponse: packageInUse", winget(WINGET_FILES[1]))
     quiet = re.search(r'WriteRegStr SHCTX "\$\{UNINSTKEY\}" "QuietUninstallString" "(.+)"', nsi).group(1)
     assert quiet == r'$\"$INSTDIR\uninstall.exe$\" /S _?=$INSTDIR', "silent, in place (so it is waited for), _?= last"
+    # run in place it cannot delete itself: the command that does must leave a new install alone
+    cleanup = re.search(r"(?m)^\s*ExecShell .*$", nsi).group(0)
+    assert 'if not exist "$INSTDIR\\${MAINBINARYNAME}.exe" (del /f /q "$INSTDIR\\uninstall.exe" & rmdir "$INSTDIR")' in cleanup
+    assert "rmdir /s" not in cleanup.lower(), "only an empty folder is removed"
     # nothing is written or removed before the look for files in use
     install = nsi[nsi.index("Section Install"):nsi.index("SectionEnd", nsi.index("Section Install"))]
     assert install.index('BS_REQUIRE_FREE "" Abort') < install.index('File "${MAINBINARYSRCPATH}"')

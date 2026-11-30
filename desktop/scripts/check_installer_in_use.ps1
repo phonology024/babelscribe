@@ -137,7 +137,8 @@ Stop-McpServer $mcp
 Write-Host "`n== the quiet uninstall"
 $code = Invoke-QuietUninstall
 Check ($code -eq 0) "exit code 0 ($code)"
-Check (-not ((Test-Path $dir) -or (Test-Path $key))) "folder and Apps list entry are gone the moment it returns"
+Check (-not ((Test-Path $engine) -or (Test-Path $key))) "the program and the Apps list entry are gone the moment it returns"
+Check (Wait-FolderGone) "and its folder, with the uninstaller, a few seconds later"
 Test-Connections "verify" "uninstalling takes babelscribe out of the AI apps"
 Clear-Install
 
@@ -165,7 +166,7 @@ Clear-Install
 
 Write-Host "`n== a file that cannot be written: the old version stays, whole"
 Install-Old
-$blocked = Join-Path $dir "licenses\LICENSE.txt"      # a folder where a file has to go: not in use, and not writable
+$blocked = Join-Path $dir "babelscribe-mcp.exe"        # a folder where a file has to go: not in use, and not writable
 Remove-Item $blocked -Force
 New-Item -ItemType Directory $blocked | Out-Null
 Set-Content (Join-Path $blocked "keep") "x"
@@ -179,12 +180,14 @@ Check ($says -match [regex]::Escape($OldVersion)) "and $OldVersion still runs ($
 Clear-Install
 
 Write-Host "`n== a first install that fails leaves nothing behind"
-New-Item -ItemType Directory -Force (Join-Path $dir "licenses\LICENSE.txt") | Out-Null
-Set-Content (Join-Path $dir "licenses\LICENSE.txt\keep") "x"
+New-Item -ItemType Directory -Force (Join-Path $dir "babelscribe-mcp.exe") | Out-Null
+Set-Content (Join-Path $dir "babelscribe-mcp.exe\keep") "x"
 $before = Get-Snapshot
 $code = Invoke-Silent $Setup "/S"
 Check ($code -ne 0) "the setup does not report success ($code)"
 Compare-Install $before "only what was there before"
+$left = @(Get-ChildItem $dir -Recurse -Force | ForEach-Object { $_.FullName.Substring($dir.Length + 1) } | Sort-Object)
+Check (($left -join ";") -eq "babelscribe-mcp.exe;babelscribe-mcp.exe\keep") "no folder of the failed install stays either ($($left -join ', '))"
 Check (-not (Test-Path $key)) "no Apps list entry"
 Clear-Install
 
@@ -195,6 +198,19 @@ Set-Content (Join-Path $dir "_rollback\unfinished") ""
 Move-Item (Join-Path $dir "babelscribe-mcp.exe") (Join-Path $dir "_rollback\babelscribe-mcp.exe")
 Check ((Invoke-Silent $Setup "/S") -eq 0) "the next setup succeeds"
 Compare-Install $clean "afterwards, against a clean install"
+Clear-Install
+
+Write-Host "`n== another program's _internal and licenses in a chosen folder are not touched"
+$shared = Join-Path $env:RUNNER_TEMP "shared folder"
+New-Item -ItemType Directory -Force (Join-Path $shared "_internal"), (Join-Path $shared "licenses") | Out-Null
+Set-Content (Join-Path $shared "_internal\theirs.txt") "theirs"
+Set-Content (Join-Path $shared "licenses\theirs.txt") "theirs"
+Check ((Invoke-Silent $Setup "/S /D=$shared") -eq 0) "installed into a folder that already held both"
+Check ((Test-Path (Join-Path $shared "_internal\theirs.txt")) -and (Test-Path (Join-Path $shared "licenses\theirs.txt"))) "their files are still there"
+Get-Process babelscribe-engine, babelscribe-mcp -ErrorAction SilentlyContinue | Stop-Process -Force
+Remove-Item $shared -Recurse -Force
+Remove-Item $key -Recurse -Force
+Remove-Item "HKCU:\Software\babelscribe" -Recurse -Force -ErrorAction SilentlyContinue
 Clear-Install
 
 Write-Host "`n== uninstall from Apps & features (the window a person sees)"
@@ -222,7 +238,7 @@ $mcp = Start-McpServer $elsewhere
 Check ((Invoke-QuietUninstall) -eq $IN_USE) "the quiet uninstall refuses while a file there is in use"
 Stop-McpServer $mcp
 Check ((Invoke-QuietUninstall) -eq 0) "then it succeeds"
-Check (-not (Test-Path $elsewhere)) "and the folder is gone"
+Check (Wait-FolderGone $elsewhere) "and the folder is gone"
 Remove-Item "HKCU:\Software\babelscribe" -Recurse -Force -ErrorAction SilentlyContinue   # it remembers the chosen folder
 Clear-Install
 

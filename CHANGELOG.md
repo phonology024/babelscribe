@@ -16,6 +16,8 @@ section into the release's section.
   place. The installer and uninstaller now change nothing while a file is in use: they ask you to quit the AI app (Retry
   or Cancel), or, run silently, end with exit code 32. The app is not closed for you. An update that fails part way puts
   the old version back.
+- Windows installer: updating left files of the old version's libraries next to the new ones. The app's library and
+  licence folders are now replaced as a whole.
 - Windows installer: it now registers a silent uninstall command, which `winget uninstall` runs; without one winget
   reported success while the uninstall window was still waiting.
 - The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says

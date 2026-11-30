@@ -30,9 +30,9 @@ package cannot be a winget package, because winget has no installer type that ru
 | Installer | NSIS (Tauri's template, `desktop/src-tauri/installer/installer.nsi`); winget runs it with `/S` |
 | Scope | this user only (`%LOCALAPPDATA%\babelscribe`), no administrator |
 | Apps list entry | `HKCU\...\Uninstall\babelscribe`: name and publisher `babelscribe`; winget finds the app by it |
-| Upgrade | `UpgradeBehavior: install`: the new setup runs over the old one, nothing is uninstalled first |
+| Upgrade | `UpgradeBehavior: install`: the new setup runs over the old one, nothing is uninstalled first. The app's `_internal` and `licenses` folders are replaced as a whole, so no file of the old version stays in them |
 | Files in use | nothing is changed while a program uses a file of the install, such as `babelscribe-mcp.exe` run by a connected AI app: silent exit code 32 (`ExpectedReturnCodes`: `packageInUse`), a Retry / Cancel box otherwise. The program is not ended. A copy that fails puts the old version back |
-| Uninstall | winget runs the installer's `QuietUninstallString` (silent, and finished when it returns) |
+| Uninstall | winget runs the installer's `QuietUninstallString`: silent, and the program is gone when it returns, with its exit code. The uninstaller's own file and the empty folder follow a few seconds later |
 | Signing | none (see the README's note on SmartScreen) |
 
 The last three rows hold for installers built from this `installer.nsi`. The 0.6.1 installer writes no
@@ -54,8 +54,10 @@ throw-away GitHub runner, with `desktop/scripts/check_winget.ps1` (it refuses to
 - `desktop.yml`, for pull requests: the installer it has just built, after
   `desktop/scripts/check_installer_in_use.ps1`.
 
-winget marks the installer of a **local** manifest as downloaded from the internet, and Windows then waits for an answer
-before starting it; the test turns that question off on the runner.
+winget marks the installer of a **local** manifest as downloaded from the internet, and on the runner Microsoft
+Defender SmartScreen then stopped this unsigned one ("Windows protected your PC"), so `winget install --manifest` waited
+for an answer; the test turns that check off on the runner. For a source winget trusts it marks the installer as trusted
+instead (winget's `DownloadFlow.cpp`, v1.11.510); that path cannot be tried before the package is in such a source.
 
 ## Standalone build (no Python) — built by CI
 

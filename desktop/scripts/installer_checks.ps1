@@ -30,6 +30,16 @@ function Save-Screen($path) {
     $g.Dispose(); $bmp.Dispose()
   } catch { Write-Host "no screenshot: $_" }
 }
+# the uninstaller run in place is removed a few seconds after it returns
+function Wait-FolderGone($folder = $dir, [int] $seconds = 30) {
+  for ($i = 0; $i -lt $seconds * 2 -and (Test-Path $folder); $i++) { Start-Sleep -Milliseconds 500 }
+  if (Test-Path $folder) {
+    Write-Host "   left in ${folder}:"
+    Get-ChildItem $folder -Recurse -Force | Select-Object -First 30 | ForEach-Object { Write-Host "      $($_.FullName)" }
+  }
+  -not (Test-Path $folder)
+}
+
 function Show-Windows {
   Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "   window of $($_.ProcessName): $($_.MainWindowTitle)" }
 }

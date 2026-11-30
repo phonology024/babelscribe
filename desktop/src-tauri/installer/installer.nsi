@@ -116,6 +116,11 @@ OutFile "${OUTFILE}"
 Var BSInUse                                ; a file found in use, or ""
 Var BSFailed
 Var BSRemoveNew                            ; undoing: also delete the files that have no old copy (they are new)
+; 1: the folder is babelscribe's own (an update, or not there yet). It is set aside and put back as a whole, so that no
+; file of the old version stays among the new ones. In a chosen folder that has another program's _internal or licenses,
+; only the files this setup writes are touched.
+Var BSOwnInternal
+Var BSOwnLicenses
 
 ; every file this setup writes, as a path under $INSTDIR
 !macro BS_EACH_FILE FN
@@ -196,11 +201,54 @@ FunctionEnd
   !undef BSID
 !macroend
 
+; Is $R0 a file of a folder that is moved as a whole? Sets $R1 to 1 or 0.
+Function BSInOwnFolder
+  StrCpy $R1 $R0 9
+  ${If} $R1 == "_internal"
+  ${AndIf} $BSOwnInternal = 1
+    StrCpy $R1 1
+    Return
+  ${EndIf}
+  StrCpy $R1 $R0 8
+  ${If} $R1 == "licenses"
+  ${AndIf} $BSOwnLicenses = 1
+    StrCpy $R1 1
+    Return
+  ${EndIf}
+  StrCpy $R1 0
+FunctionEnd
+
+; stack: a folder of $INSTDIR to move out of the way as a whole
+Function BSSetAsideFolder
+  Exch $R0
+  ${If} ${FileExists} "$INSTDIR\$R0\*.*"
+    ClearErrors
+    Rename "$INSTDIR\$R0" "${BS_ASIDE}\$R0"   ; fails while any file in it is in use
+    ${If} ${Errors}
+      StrCpy $BSFailed 1
+    ${EndIf}
+  ${EndIf}
+  Pop $R0
+FunctionEnd
+
+Function BSPutBackFolder
+  Exch $R0
+  ${If} ${FileExists} "${BS_ASIDE}\$R0\*.*"
+    RMDir /r "$INSTDIR\$R0"
+    Rename "${BS_ASIDE}\$R0" "$INSTDIR\$R0"
+  ${ElseIf} $BSRemoveNew = 1
+    RMDir /r "$INSTDIR\$R0"                    ; it was not there before
+  ${EndIf}
+  Pop $R0
+FunctionEnd
+
 ; moves one installed file out of the way (a folder in a file's place stays: the copy then fails and all is undone)
 Function BSSetAside
   Exch $R0
   Push $R1
-  ${If} ${FileExists} "$INSTDIR\$R0"
+  Call BSInOwnFolder
+  ${If} $R1 = 0
+  ${AndIf} ${FileExists} "$INSTDIR\$R0"
   ${AndIfNot} ${FileExists} "$INSTDIR\$R0\*.*"
     ${GetParent} "${BS_ASIDE}\$R0" $R1
     CreateDirectory "$R1"
@@ -216,19 +264,39 @@ FunctionEnd
 
 Function BSPutBack
   Exch $R0
-  ${If} ${FileExists} "${BS_ASIDE}\$R0"
-    Delete "$INSTDIR\$R0"
-    Rename "${BS_ASIDE}\$R0" "$INSTDIR\$R0"
-  ${ElseIf} $BSRemoveNew = 1
-  ${AndIfNot} ${FileExists} "$INSTDIR\$R0\*.*"
-    Delete "$INSTDIR\$R0"
+  Push $R1
+  Call BSInOwnFolder
+  ${If} $R1 = 0
+    ${If} ${FileExists} "${BS_ASIDE}\$R0"
+      Delete "$INSTDIR\$R0"
+      Rename "${BS_ASIDE}\$R0" "$INSTDIR\$R0"
+    ${ElseIf} $BSRemoveNew = 1
+    ${AndIfNot} ${FileExists} "$INSTDIR\$R0\*.*"
+      Delete "$INSTDIR\$R0"
+    ${EndIf}
   ${EndIf}
+  Pop $R1
   Pop $R0
 FunctionEnd
 
 ; back to what was there before this setup started. Does nothing once the install has finished, or has been undone.
 Function BSUndo
   ${If} ${FileExists} "${BS_ASIDE}\unfinished"
+    ; after a setup that was stopped, the flags are not set: a folder found set aside was moved as a whole
+    ${If} ${FileExists} "${BS_ASIDE}\_internal\*.*"
+      StrCpy $BSOwnInternal 1
+    ${EndIf}
+    ${If} ${FileExists} "${BS_ASIDE}\licenses\*.*"
+      StrCpy $BSOwnLicenses 1
+    ${EndIf}
+    ${If} $BSOwnInternal = 1
+      Push "_internal"
+      Call BSPutBackFolder
+    ${EndIf}
+    ${If} $BSOwnLicenses = 1
+      Push "licenses"
+      Call BSPutBackFolder
+    ${EndIf}
     !insertmacro BS_EACH_FILE BSPutBack
     Delete "${BS_ASIDE}\unfinished"
     RMDir /r "${BS_ASIDE}"
@@ -988,6 +1056,24 @@ Section Install
     SetErrorLevel 2
     Abort
   ${EndIf}
+  StrCpy $BSOwnInternal 0
+  ${If} ${FileExists} "$INSTDIR\babelscribe-engine.exe"
+  ${OrIfNot} ${FileExists} "$INSTDIR\_internal\*.*"
+    StrCpy $BSOwnInternal 1
+  ${EndIf}
+  StrCpy $BSOwnLicenses 0
+  ${If} ${FileExists} "$INSTDIR\babelscribe-engine.exe"
+  ${OrIfNot} ${FileExists} "$INSTDIR\licenses\*.*"
+    StrCpy $BSOwnLicenses 1
+  ${EndIf}
+  ${If} $BSOwnInternal = 1
+    Push "_internal"
+    Call BSSetAsideFolder
+  ${EndIf}
+  ${If} $BSOwnLicenses = 1
+    Push "licenses"
+    Call BSSetAsideFolder
+  ${EndIf}
   !insertmacro BS_EACH_FILE BSSetAside
   ${If} $BSFailed = 1                     ; something took a file just now
     Call BSGiveUp
@@ -1211,12 +1297,6 @@ Section Uninstall
 
   ; Delete uninstaller
   Delete "$INSTDIR\uninstall.exe"
-  ; babelscribe: running in place (`_?=`) it cannot delete itself, so it moves out of the folder
-  ${If} "$INSTDIR\uninstall.exe" == $EXEPATH
-    GetTempFileName $0
-    Delete $0
-    Rename "$INSTDIR\uninstall.exe" "$0"
-  ${EndIf}
   SetOutPath "$TEMP"                      ; a current folder cannot be removed
   RMDir /r "$INSTDIR\_rollback"
 
@@ -1255,6 +1335,14 @@ Section Uninstall
       !insertmacro UnpinShortcut "$DESKTOP\${PRODUCTNAME}.lnk"
       Delete "$DESKTOP\${PRODUCTNAME}.lnk"
     ${EndIf}
+  ${EndIf}
+
+  ; babelscribe: running in place (`_?=`) the uninstaller cannot delete its own file. A hidden command does it a few
+  ; seconds after it has ended, and removes the folder if that leaves it empty. It does nothing once a new install has
+  ; written the program there again. Not for a reinstall (/KEEPAPPS): the setup that asked cleans up itself.
+  ${If} "$INSTDIR\uninstall.exe" == $EXEPATH
+  ${AndIf} $KeepApps <> 1
+    ExecShell "open" "$SYSDIR\cmd.exe" '/d /c ping -n 4 127.0.0.1 >nul & if not exist "$INSTDIR\${MAINBINARYNAME}.exe" (del /f /q "$INSTDIR\uninstall.exe" & rmdir "$INSTDIR")' SW_HIDE
   ${EndIf}
 
   ; Remove registry information for add/remove programs

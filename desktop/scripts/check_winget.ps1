@@ -91,15 +91,9 @@ try {
   }
   $old = Copy-Manifest "old" $OldVersion "https://github.com/phonology024/babelscribe/releases/download/v$OldVersion/babelscribe-setup.exe" (Get-ReleasedSha $OldVersion)
 
-  if (-not $Setup) {
-    # ---- 0. what Windows does with a local manifest -----------------------------------------------------------------
-    Write-Host "`n== 0. install from the local manifest with Windows as it comes"
-    $r = Invoke-Winget (@("install", "--manifest", $new, "--accept-package-agreements") + $quiet) 90
-    Write-Host "result: finished $($r.Done), exit $($r.Code), Apps list '$(Get-InstalledVersion)'"
-    Clear-Install
-  }
-  # winget marks the installer of a local manifest as downloaded from the internet, and Windows then asks before
-  # starting it. Nobody can answer here: not asked on this throw-away runner (this process and what it starts).
+  # winget marks the installer of a local manifest as downloaded from the internet, and Microsoft Defender SmartScreen
+  # then holds this unsigned one ("Windows protected your PC") until someone answers, which nobody can here. Not asked
+  # on this throw-away runner (this process and what it starts).
   $env:SEE_MASK_NOZONECHECKS = "1"
 
   # ---- 1. a clean install ------------------------------------------------------------------------------------------
@@ -130,10 +124,12 @@ try {
   }
   $r = Invoke-Uninstall $new
   Expect ($r.Done -and $r.Code -eq 0) "winget uninstall finishes by itself (finished: $($r.Done), exit $($r.Code))"
-  $goneAtOnce = -not ((Test-Path $dir) -or (Test-Path $key))
-  Expect $goneAtOnce "the program, its folder and the Apps list entry are gone when winget returns"
-  if ($goneAtOnce) { Test-Connections "verify" "a real uninstall takes babelscribe out of the AI apps" }
-  else { Show-Windows; Save-Screen (Join-Path $work "after-uninstall.png") }
+  $goneAtOnce = -not ((Test-Path $engine) -or (Test-Path $key))
+  Expect $goneAtOnce "the program and the Apps list entry are gone when winget returns"
+  if ($goneAtOnce) {
+    Expect (Wait-FolderGone) "and its folder, with the uninstaller, a few seconds later"
+    Test-Connections "verify" "a real uninstall takes babelscribe out of the AI apps"
+  } else { Show-Windows; Save-Screen (Join-Path $work "after-uninstall.png") }
   Get-Process | Where-Object { $_.ProcessName -match "^Un_[A-Z]" } | Stop-Process -Force
   Clear-Install
 
