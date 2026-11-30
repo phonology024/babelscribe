@@ -11,7 +11,7 @@ and later.
 | 4 | PyPI upload | `publish.yml`, job `pypi` (trusted publishing) |
 | 5 | MCP Registry | `publish.yml`, job `registry`, after the version is visible on PyPI |
 | 6 | Binaries + `.mcpb` + `SHA256SUMS` and the desktop installers + `SHA256SUMS-desktop.txt` on the GitHub release; Docker image on GHCR | `build-binaries.yml`, `desktop.yml`, `docker.yml` |
-| 7 | `python tools/release.py --after-pypi`, packaging PR, merge | you |
+| 7 | `python tools/release.py --after-pypi` (once PyPI and the desktop installers are there), packaging PR, merge | you |
 
 ## 1. Bump
 
@@ -21,7 +21,7 @@ python tools/release.py X.Y.Z
 ```
 
 This writes the new version into every file that pins it (`pyproject.toml`, `babelscribe/__init__.py`, `server.json`,
-the `.mcpb` and plugin manifests, `docs/index.html`, the Scoop / AUR / Homebrew files, the "PyPI:" line of the
+the `.mcpb` and plugin manifests, `docs/index.html`, the Scoop / AUR / Homebrew / winget files, the "PyPI:" line of the
 roadmap) and turns the **Unreleased** section of `CHANGELOG.md` into the release's section. It stops if that
 section is empty.
 
@@ -29,8 +29,8 @@ By hand, in the same PR:
 - the release row in the `ROADMAP.md` table (and the same row in `docs/llms-full.txt`);
 - read the new `CHANGELOG.md` section once as a user would.
 
-The Scoop, AUR and Homebrew files now name the new version with the **old** hashes. That is expected: the files
-they hash do not exist until step 4. Nobody installs from them before step 7.
+The Scoop, AUR, Homebrew and winget files now name the new version with the **old** hashes. That is expected: the files
+they hash do not exist until steps 4 and 6. Nobody installs from them before step 7.
 
 ## 2. Release PR
 
@@ -78,7 +78,10 @@ python tools/release.py --after-pypi
 
 Reads the sdist and wheel digests of the current version from PyPI and writes them into
 `packaging/scoop/babelscribe.json`, `packaging/aur/PKGBUILD`, `packaging/aur/.SRCINFO` and
-`HomebrewFormula/babelscribe.rb`. Open a PR with that diff and merge it. If the dependency list changed in this
+`HomebrewFormula/babelscribe.rb`. It then reads `SHA256SUMS-desktop.txt` from the GitHub release and writes the
+hash of `babelscribe-setup.exe` into `packaging/winget/`. Run it after `desktop.yml` has attached that file; run too
+early, it stops after the PyPI hashes and says so, and running it again finishes. If Python cannot reach GitHub,
+download the file and pass `--desktop-sums FILE`. Open a PR with that diff and merge it. If the dependency list changed in this
 release, also run `brew update-python-resources` (see `packaging/homebrew/README.md`).
 
 ## One-time setup: PyPI trusted publishing

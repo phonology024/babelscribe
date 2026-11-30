@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+PackageIdentifier: phonology024.babelscribe
+PackageVersion: 0.6.1
+PackageLocale: en-US
+Publisher: babelscribe
+PublisherUrl: https://github.com/phonology024
+PublisherSupportUrl: https://github.com/phonology024/babelscribe/issues
+Author: babelscribe contributors
+PackageName: babelscribe
+PackageUrl: https://github.com/phonology024/babelscribe
+License: MIT
+LicenseUrl: https://github.com/phonology024/babelscribe/blob/main/LICENSE
+Copyright: Copyright (c) 2026 babelscribe contributors
+ShortDescription: Subtitles from video and audio, on your own computer
+Description: |-
+  babelscribe turns an audio or video file into subtitles (SRT, VTT) and text with OpenAI Whisper, run through
+  whisper.cpp on your own graphics card or CPU. The desktop app can also translate the subtitles and burn them into
+  the video. Speech-to-text runs on your computer; the speech model is downloaded on first use.
+Moniker: babelscribe
+Tags:
+- captions
+- speech-to-text
+- srt
+- subtitles
+- transcription
+- vtt
+- whisper
+ReleaseNotesUrl: https://github.com/phonology024/babelscribe/releases/tag/v0.6.1
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

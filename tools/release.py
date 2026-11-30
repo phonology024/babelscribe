@@ -1,7 +1,8 @@
 """Version bump and packaging hashes for a babelscribe release. The order of a release is in RELEASING.md.
 
   python tools/release.py X.Y.Z          # put the new version everywhere it is pinned, start its CHANGELOG section
-  python tools/release.py --after-pypi   # once the version is on PyPI: fill in the Scoop / AUR / Homebrew hashes
+  python tools/release.py --after-pypi   # once the version is on PyPI and its desktop installers are on the GitHub
+                                         # release: fill in the Scoop / AUR / Homebrew / winget hashes
   python tools/release.py --check        # show every pinned place and whether it matches the package version
 
 Nothing here commits, tags, uploads or pushes: it only edits files in the working tree.
@@ -39,6 +40,11 @@ PINNED: dict[str, list[str]] = {
     "desktop/src-tauri/Cargo.toml": [rf'(?m)^version = "({V})"'],
     "packaging/scoop/babelscribe.json": [rf'"version": "({V})"', rf"babelscribe-({V})-py3-none-any\.whl"],
     "packaging/aur/PKGBUILD": [rf"(?m)^pkgver=({V})"],
+    "packaging/winget/phonology024.babelscribe.yaml": [rf"(?m)^PackageVersion: ({V})"],
+    "packaging/winget/phonology024.babelscribe.installer.yaml": [
+        rf"(?m)^PackageVersion: ({V})", rf"/releases/download/v({V})/babelscribe-setup\.exe"],
+    "packaging/winget/phonology024.babelscribe.locale.en-US.yaml": [
+        rf"(?m)^PackageVersion: ({V})", rf"/releases/tag/v({V})"],
     "packaging/aur/.SRCINFO": [rf"pkgver = ({V})", rf"babelscribe-({V})\.tar\.gz::", rf"/babelscribe-({V})\.tar\.gz"],
     "HomebrewFormula/babelscribe.rb": [rf"/babelscribe-({V})\.tar\.gz"],
     "ROADMAP.md": [rf"\*\*PyPI: ({V})\*\*"],
@@ -49,6 +55,10 @@ OPTIONAL = {"HomebrewFormula/babelscribe.rb"}   # not every checkout has the for
 # Lines that name a version as history, not as "the current version". They are left alone by a bump; the text
 # is matched with the version replaced by {v}, so this list does not need editing at each release.
 HISTORY: dict[str, list[str]] = {
+    # the version of winget's manifest format, which is not ours
+    "packaging/winget/phonology024.babelscribe.yaml": ["ManifestVersion: {v}", ".{v}.schema.json"],
+    "packaging/winget/phonology024.babelscribe.installer.yaml": ["ManifestVersion: {v}", ".{v}.schema.json"],
+    "packaging/winget/phonology024.babelscribe.locale.en-US.yaml": ["ManifestVersion: {v}", ".{v}.schema.json"],
     "CHANGELOG.md": ["{v}"],
     "ROADMAP.md": ["| **{v}** |", "({v}+)"],
     "docs/llms-full.txt": ["| **{v}** |", "({v}+)"],
@@ -192,6 +202,37 @@ def after_pypi(source: str | None = None) -> list[str]:
     return changed
 
 
+WINGET_INSTALLER = "packaging/winget/phonology024.babelscribe.installer.yaml"
+DESKTOP_SUMS = "https://github.com/phonology024/babelscribe/releases/download/v{v}/SHA256SUMS-desktop.txt"
+
+
+def after_desktop(source: str | None = None) -> list[str]:
+    """Put the sha256 of this version's babelscribe-setup.exe into the winget manifest. It comes from the release's
+    SHA256SUMS-desktop.txt (source: a saved copy), which desktop.yml attaches with the installers."""
+    version = current_version()
+    if source:
+        sums = Path(source).read_text(encoding="utf-8")
+    else:
+        url = DESKTOP_SUMS.format(v=version)
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                sums = r.read().decode("utf-8")
+        except OSError as e:
+            raise SystemExit(f"cannot read {url}: {e}\nHas desktop.yml for v{version} finished? Or download that file "
+                             f"(gh release download v{version} -p SHA256SUMS-desktop.txt) and pass --desktop-sums FILE.")
+    found = re.findall(r"(?m)^([0-9a-fA-F]{64})[ \t]+\*?babelscribe-setup\.exe[ \t\r]*$", sums)
+    if len(found) != 1:
+        raise SystemExit(f"SHA256SUMS-desktop.txt has {len(found)} lines for babelscribe-setup.exe; one is needed")
+    text = read(WINGET_INSTALLER)
+    new, n = re.subn(r"(?m)^(  InstallerSha256: )[0-9A-Fa-f]{64}", rf"\g<1>{found[0].upper()}", text)
+    if n != 1:
+        raise SystemExit(f"{WINGET_INSTALLER}: expected one InstallerSha256; the file changed shape, update tools/release.py")
+    if new == text:
+        return []
+    write(WINGET_INSTALLER, new)
+    return [WINGET_INSTALLER]
+
+
 def check() -> int:
     version = current_version()
     bad = 0
@@ -208,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("version", nargs="?", help="the new version, e.g. 1.2.3")
     ap.add_argument("--after-pypi", action="store_true", help="fill the packaging hashes for the current version")
     ap.add_argument("--pypi-json", help="with --after-pypi: a saved https://pypi.org/pypi/babelscribe/X.Y.Z/json")
+    ap.add_argument("--desktop-sums", help="with --after-pypi: a saved SHA256SUMS-desktop.txt of this version")
     ap.add_argument("--check", action="store_true", help="list the pinned places, change nothing")
     a = ap.parse_args(argv)
     if a.check:
@@ -215,6 +257,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.after_pypi:
         changed = after_pypi(a.pypi_json)
         print("\n".join(f"  updated {c}" for c in changed) or "  nothing to change: the hashes already match PyPI")
+        # after the PyPI ones are written: if the installers are not there yet, running this again finishes the job
+        changed = after_desktop(a.desktop_sums)
+        print("\n".join(f"  updated {c}" for c in changed) or "  nothing to change: the winget hash already matches")
         print("Next: run the tests, open the packaging PR (RELEASING.md, step 7).")
         return 0
     if not a.version:

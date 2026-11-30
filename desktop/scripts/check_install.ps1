@@ -3,11 +3,13 @@
 #   check_install.ps1 -Step install   -Setup babelscribe-setup.exe   # silent install, then what it wrote
 #   check_install.ps1 -Step launch                                   # the installed app starts and stays up
 #   check_install.ps1 -Step uninstall                                # silent uninstall removes everything
+#   check_install.ps1 -Step installed -Version X.Y.Z                 # what an install by someone else (winget) wrote
 #   check_install.ps1 -Step oneclick  -Setup babelscribe-setup.exe -Shots shots
 #       # a plain double-click run: installs with no questions and starts the app by itself; screenshots in -Shots
 param(
-  [Parameter(Mandatory)] [ValidateSet("install", "launch", "uninstall", "oneclick")] [string] $Step,
+  [Parameter(Mandatory)] [ValidateSet("install", "installed", "launch", "uninstall", "oneclick")] [string] $Step,
   [string] $Setup,
+  [string] $Version,
   [string] $Shots = "shots"
 )
 $ErrorActionPreference = "Stop"
@@ -54,6 +56,17 @@ function Snap($path) {
 }
 
 switch ($Step) {
+  "installed" {
+    Check-Installed
+    $v = (Get-ItemProperty $key).DisplayVersion
+    Assert ($v -eq $Version) "Apps list version is $Version ($v)"
+    $machine = @("HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\babelscribe",
+                 "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\babelscribe") |
+      Where-Object { Test-Path $_ }
+    Assert (-not $machine) "installed for this user only (no machine-wide Apps list entry)"
+    $engineSays = & (Join-Path $dir "babelscribe-engine.exe") --version | Out-String
+    Assert ($engineSays -match [regex]::Escape($Version)) "the engine says $Version ($($engineSays.Trim()))"
+  }
   "install" {
     $p = Start-Process $Setup -ArgumentList "/S" -Wait -PassThru
     Assert ($p.ExitCode -eq 0) "silent install exit code 0 ($($p.ExitCode))"

@@ -119,6 +119,45 @@ def test_after_pypi_fills_the_packaging_hashes(copy, tmp_path):
         release.after_pypi(str(saved))
 
 
+def test_after_desktop_fills_the_winget_hash(copy, tmp_path):
+    sums = tmp_path / "SHA256SUMS-desktop.txt"
+    sums.write_bytes(f"{'3' * 64}  babelscribe-macos-x64.dmg\r\n{'ab' * 32}  babelscribe-setup.exe\r\n".encode("ascii"))
+    before = (copy / release.WINGET_INSTALLER).read_text(encoding="utf-8")
+    assert release.after_desktop(str(sums)) == [release.WINGET_INSTALLER]
+    after = (copy / release.WINGET_INSTALLER).read_text(encoding="utf-8")
+    assert f"  InstallerSha256: {'AB' * 32}\n" in after
+    assert [a for a, b in zip(after.splitlines(), before.splitlines()) if a != b] == [f"  InstallerSha256: {'AB' * 32}"]
+    assert release.after_desktop(str(sums)) == [], "a second run has nothing left to change"
+    for wrong in (f"{'3' * 64}  babelscribe-macos-x64.dmg\n", f"{'1' * 64}  babelscribe-setup.exe\n" * 2,
+                  "not-a-hash  babelscribe-setup.exe\n", f"{'1' * 64}  babelscribe-setup.exe.sig\n"):
+        sums.write_text(wrong, encoding="utf-8")
+        with pytest.raises(SystemExit):
+            release.after_desktop(str(sums))
+    assert (copy / release.WINGET_INSTALLER).read_text(encoding="utf-8") == after, "a refused file changes nothing"
+
+
+def test_after_pypi_on_the_command_line_does_the_winget_hash_too(copy, tmp_path, monkeypatch, capsys):
+    version = release.current_version()
+    saved = tmp_path / "pypi.json"
+    saved.write_text(json.dumps({"info": {"version": version}, "urls": [
+        {"packagetype": "bdist_wheel", "url": f"https://files.pythonhosted.org/w/babelscribe-{version}-py3-none-any.whl",
+         "digests": {"sha256": "1" * 64}},
+        {"packagetype": "sdist", "url": f"https://files.pythonhosted.org/s/babelscribe-{version}.tar.gz",
+         "digests": {"sha256": "2" * 64}}]}), encoding="utf-8")
+    sums = tmp_path / "SHA256SUMS-desktop.txt"
+    sums.write_text(f"{'c' * 64}  babelscribe-setup.exe\n", encoding="utf-8")
+    assert release.main(["--after-pypi", "--pypi-json", str(saved), "--desktop-sums", str(sums)]) == 0
+    assert f"InstallerSha256: {'C' * 64}" in (copy / release.WINGET_INSTALLER).read_text(encoding="utf-8")
+    assert release.WINGET_INSTALLER in capsys.readouterr().out
+
+    def not_there_yet(url, timeout):                     # the installers are attached some time after the tag
+        raise OSError("HTTP Error 404: Not Found")
+    monkeypatch.setattr(release.urllib.request, "urlopen", not_there_yet)
+    with pytest.raises(SystemExit) as e:
+        release.main(["--after-pypi", "--pypi-json", str(saved)])
+    assert "--desktop-sums" in str(e.value) and "desktop.yml" in str(e.value)
+
+
 def test_the_changelog_is_kept():
     """The release PR must touch CHANGELOG.md: there is always an Unreleased section, and the current version has
     its own section with a date."""

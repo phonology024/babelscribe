@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+PackageIdentifier: phonology024.babelscribe
+PackageVersion: 0.6.1
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+ProductCode: babelscribe
+AppsAndFeaturesEntries:
+- DisplayName: babelscribe
+  Publisher: babelscribe
+  ProductCode: babelscribe
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/phonology024/babelscribe/releases/download/v0.6.1/babelscribe-setup.exe
+  InstallerSha256: A7707490E5DF3C6F5F407BB2BF6BC4B91E6A6A4A312DF61E15B892D15906D364
+ManifestType: installer
+ManifestVersion: 1.9.0

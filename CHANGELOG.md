@@ -7,6 +7,10 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Added
+- winget manifests for the Windows desktop app in `packaging/winget`. `tools/release.py` keeps their version and
+  installer hash current.
+
 ### Fixed
 - The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says
   that translating sends the subtitle text to the model server on your computer.
