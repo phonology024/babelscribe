@@ -44,8 +44,9 @@ In the `homebrew/brew` container (Linux x86_64, Homebrew updated on 2026-11-10),
 | `brew audit --strict` | no problems reported |
 | `babelscribe --version`, `babelscribe doctor` | `0.4.0`; Python 3.12 from the formula's venv; `FFmpeg: OK` |
 
-**Not verified:** macOS. The same formula on a Mac uses the system libffi and Apple's toolchain, and nobody has
-run it there yet. `brew update-python-resources` was not re-run for 0.4.0 (the dependency list did not change
+**macOS:** `.github/workflows/homebrew.yml` runs on Apple Silicon and Intel runners whenever the formula changes:
+`brew style`, `brew install --build-from-source`, `brew test`, `brew audit --strict`, then `babelscribe --version` and
+`babelscribe doctor`. It transcribes nothing there. `brew update-python-resources` was not re-run for 0.4.0 (the dependency list did not change
 from 0.3.2, and the install above used these exact resources). No transcription was run in the container.
 
 ## Note for homebrew-core

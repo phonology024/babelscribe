@@ -21,7 +21,7 @@ python tools/release.py X.Y.Z
 ```
 
 This writes the new version into every file that pins it (`pyproject.toml`, `babelscribe/__init__.py`, `server.json`,
-the `.mcpb` and plugin manifests, `docs/index.html`, the Scoop / AUR / Homebrew files, the "PyPI:" line of the
+the `.mcpb` and plugin manifests, `docs/index.html`, the Scoop / AUR / Homebrew files, the conda-forge recipe, the "PyPI:" line of the
 roadmap) and turns the **Unreleased** section of `CHANGELOG.md` into the release's section. It stops if that
 section is empty.
 
@@ -77,8 +77,8 @@ python tools/release.py --after-pypi
 ```
 
 Reads the sdist and wheel digests of the current version from PyPI and writes them into
-`packaging/scoop/babelscribe.json`, `packaging/aur/PKGBUILD`, `packaging/aur/.SRCINFO` and
-`HomebrewFormula/babelscribe.rb`. Open a PR with that diff and merge it. If the dependency list changed in this
+`packaging/scoop/babelscribe.json`, `packaging/aur/PKGBUILD`, `packaging/aur/.SRCINFO`,
+`packaging/conda-forge/recipe.yaml` and `HomebrewFormula/babelscribe.rb`. Open a PR with that diff and merge it. If the dependency list changed in this
 release, also run `brew update-python-resources` (see `packaging/homebrew/README.md`).
 
 ## One-time setup: PyPI trusted publishing

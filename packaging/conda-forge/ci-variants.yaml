@@ -1,0 +1,3 @@
+# what conda-forge's own build settings give a noarch: python recipe
+python_min:
+  - "3.10"

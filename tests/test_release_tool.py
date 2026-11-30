@@ -89,6 +89,14 @@ def test_bump_changes_every_place_and_only_the_version(copy):
     assert "## [Unreleased]\n\n## [9.8.7] - 2030-01-02\n\n### Added\n- something new" in log and f"## [{old}]" in log
 
 
+def test_a_bump_starts_the_conda_build_number_again(copy):
+    recipe = copy / "packaging/conda-forge/recipe.yaml"
+    recipe.write_text(recipe.read_text(encoding="utf-8").replace("  number: 0", "  number: 3"), encoding="utf-8")
+    release.bump("9.8.7", today="2030-01-02")
+    text = recipe.read_text(encoding="utf-8")
+    assert '  version: "9.8.7"' in text and "  number: 0" in text and "  number: 3" not in text
+
+
 def test_bump_refuses_bad_input(copy):
     for bad in ("1.2", "v1.2.3", release.current_version()):
         with pytest.raises(SystemExit):
@@ -113,6 +121,7 @@ def test_after_pypi_fills_the_packaging_hashes(copy, tmp_path):
     assert (scoop["url"], scoop["hash"]) == (wheel, "1" * 64)
     assert f"sha256sums=('{'2' * 64}')" in (copy / "packaging/aur/PKGBUILD").read_text(encoding="utf-8")
     assert f"sha256sums = {'2' * 64}" in (copy / "packaging/aur/.SRCINFO").read_text(encoding="utf-8")
+    assert f"  sha256: {'2' * 64}" in (copy / "packaging/conda-forge/recipe.yaml").read_text(encoding="utf-8")
     assert release.after_pypi(str(saved)) == [], "a second run has nothing left to change"
     saved.write_text(json.dumps({"info": {"version": "0.0.1"}, "urls": []}), encoding="utf-8")
     with pytest.raises(SystemExit):

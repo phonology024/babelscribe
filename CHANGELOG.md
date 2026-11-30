@@ -7,6 +7,10 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Added
+- A conda-forge recipe in `packaging/conda-forge` (not submitted; babelscribe is not on conda-forge), built and
+  tried in CI.
+
 ### Fixed
 - The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says
   that translating sends the subtitle text to the model server on your computer.

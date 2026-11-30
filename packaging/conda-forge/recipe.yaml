@@ -1,0 +1,64 @@
+# conda-forge recipe (rattler-build format) for babelscribe, built from the PyPI source package. See README.md here.
+schema_version: 1
+
+context:
+  version: "0.6.1"
+
+package:
+  name: babelscribe
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/b/babelscribe/babelscribe-${{ version }}.tar.gz
+  sha256: ed406871bb287d4f4a6fb2bf7295cebb7102f97c12ee018c90794444a610798c
+
+build:
+  number: 0
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  python:
+    entry_points:
+      - babelscribe = babelscribe.cli:main
+      - babelscribe-mcp = babelscribe.mcp_server:main
+
+requirements:
+  host:
+    - python ${{ python_min }}.*
+    - pip
+    - setuptools >=68
+  run:
+    # the MCP server needs Python 3.10, conda-forge's oldest, so it is a plain requirement here
+    - python >=${{ python_min }}
+    - ffmpeg
+    - imageio-ffmpeg >=0.5
+    - mcp >=2.3,<3
+    - anyio >=4
+
+tests:
+  - python:
+      imports:
+        - babelscribe
+        - babelscribe.mcp_server
+      pip_check: true
+      python_version: ${{ python_min }}.*
+  - requirements:
+      run:
+        - python ${{ python_min }}.*
+    script:
+      - babelscribe --version
+
+about:
+  homepage: https://github.com/phonology024/babelscribe
+  repository: https://github.com/phonology024/babelscribe
+  documentation: https://github.com/phonology024/babelscribe/blob/main/docs/usage.md
+  license: MIT
+  license_file: LICENSE
+  summary: Subtitles and text from audio or video, on your own GPU or CPU
+  description: |
+    babelscribe turns an audio or video file into subtitles (SRT, VTT) and text with OpenAI Whisper, run through
+    whisper.cpp on an AMD, NVIDIA, Intel or Apple GPU, or the CPU. On first use it downloads a prebuilt whisper-cli
+    for the computer, checked against a pinned SHA-256, and the speech model.
+
+extra:
+  recipe-maintainers:
+    - phonology024

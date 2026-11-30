@@ -1,0 +1,54 @@
+# The conda-forge recipe in packaging/conda-forge, tried for real: rattler-build builds it from the source package on
+# PyPI, and the package it made is installed into a new environment and transcribes a file. Nothing is published.
+name: conda
+on:
+  pull_request:
+    paths: ["packaging/conda-forge/**", ".github/workflows/conda.yml"]
+  push:
+    branches: [main]
+    paths: ["packaging/conda-forge/recipe.yaml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recipe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      BABELSCRIBE_HOME: ${{ github.workspace }}/.babelscribe-ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rattler-build, from conda-forge (the runner's own conda)
+        run: |
+          conda="$CONDA/bin/conda"; [ "$RUNNER_OS" = Windows ] && conda="$CONDA/Scripts/conda.exe"
+          "$conda" create -y -q -p "$RUNNER_TEMP/rb" -c conda-forge --override-channels rattler-build
+          echo "CONDA_EXE=$conda" >> "$GITHUB_ENV"
+
+      - name: Build the recipe (its own tests run too)
+        run: |
+          "$CONDA_EXE" run -p "$RUNNER_TEMP/rb" rattler-build build --recipe packaging/conda-forge/recipe.yaml \
+            --variant-config packaging/conda-forge/ci-variants.yaml -c conda-forge --output-dir "$RUNNER_TEMP/out"
+
+      - name: Install the package it made into a new environment
+        run: |
+          out="$RUNNER_TEMP/out"; [ "$RUNNER_OS" = Windows ] && out="file:///$(cygpath -m "$RUNNER_TEMP/out")"
+          "$CONDA_EXE" create -y -q -p "$RUNNER_TEMP/bs" -c "$out" -c conda-forge --override-channels babelscribe
+          "$CONDA_EXE" list -p "$RUNNER_TEMP/bs" | grep -E "^(babelscribe|ffmpeg|imageio-ffmpeg|mcp|python) "
+
+      - name: The installed package transcribes a real file, every format, and its MCP server answers
+        run: |
+          curl -sSfL -o jfk.wav https://github.com/ggml-org/whisper.cpp/raw/v1.9.4/samples/jfk.wav
+          cp tests/smoke/real_transcription.py "$RUNNER_TEMP/smoke.py"
+          cp jfk.wav "$RUNNER_TEMP/jfk.wav"
+          cd "$RUNNER_TEMP"      # away from the checkout: what runs is what the package installed
+          "$CONDA_EXE" run -p "$RUNNER_TEMP/bs" --no-capture-output python smoke.py jfk.wav
+          "$CONDA_EXE" run -p "$RUNNER_TEMP/bs" --no-capture-output python -c \
+            "import babelscribe, sys; print(babelscribe.__file__); assert babelscribe.__file__.startswith(sys.prefix)"

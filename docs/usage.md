@@ -154,6 +154,15 @@ The MCP tools use the `turbo` model (1.6 GB), or a smaller one when the computer
 (see [memory.md](memory.md)). To choose yourself, set `BABELSCRIBE_MODEL` in the server's environment, e.g.
 `"env": {"BABELSCRIBE_MODEL": "small"}` in the JSON above.
 
+## Homebrew (macOS and Linux)
+The repository is its own tap. The first install builds some dependencies and takes a few minutes:
+```bash
+brew tap phonology024/babelscribe https://github.com/phonology024/babelscribe
+brew trust phonology024/babelscribe      # current Homebrew asks for this for a tap of your own
+brew install phonology024/babelscribe/babelscribe
+```
+How it is tested: [packaging/homebrew/README.md](../packaging/homebrew/README.md).
+
 ## Docker
 No Python, ffmpeg or whisper.cpp on the host — the image has them, and the model is cached in a volume. There is no
 published image yet, so build it from a checkout, then run it on the folder that holds your media:
