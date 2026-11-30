@@ -224,7 +224,7 @@ Write-Host "`n== a file this user may not move: not 'in use', and the old versio
 Install-Old
 $mine = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $held = Join-Path $dir "babelscribe-mcp.exe"
-icacls $held /deny "${mine}:(D)" | Out-Null          # may not delete or move the file ...
+icacls $held /deny "${mine}:(DE)" | Out-Null         # may not delete or move the file (it can still be read) ...
 icacls $dir /deny "${mine}:(DC)" | Out-Null          # ... nor remove what is in its folder
 $before = Get-Snapshot
 $code = Invoke-Silent $Setup "/S"
