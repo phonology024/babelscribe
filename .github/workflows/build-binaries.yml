@@ -30,8 +30,10 @@ jobs:
         include:
           - { os: windows-latest, name: windows-x64-vulkan, cmake: "-DGGML_VULKAN=ON" }
           - { os: windows-latest, name: windows-x64-cpu,    cmake: "" }
-          # Windows on Arm. ggml does not build for arm64 with MSVC's compiler, so with clang (ClangCL).
-          - { os: windows-11-arm, name: windows-arm64-cpu,  cmake: "-A ARM64 -T ClangCL -DGGML_NATIVE=OFF" }
+          # Windows on Arm. ggml does not build for arm64 with MSVC's compiler, so with clang (ClangCL). The test below runs
+          # babelscribe with x64 Python (emulated): pip cannot install babelscribe with arm64 Python, because its dependency
+          # cryptography has no arm64 Windows wheel there and does not build. The whisper-cli it starts is the arm64 one.
+          - { os: windows-11-arm, name: windows-arm64-cpu,  cmake: "-A ARM64 -T ClangCL -DGGML_NATIVE=OFF", python_arch: x64 }
           - { os: ubuntu-22.04,   name: linux-x64-vulkan,   cmake: "-DGGML_VULKAN=ON" }
           - { os: ubuntu-22.04,   name: linux-x64-cuda,     cmake: "-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES='61;70;75;80;86;89;90'", container: "nvidia/cuda:12.6.3-devel-ubuntu22.04" }
           - { os: ubuntu-22.04,   name: linux-x64-cpu,      cmake: "" }
@@ -85,7 +87,11 @@ jobs:
         with: { path: babelscribe-src }
       - uses: actions/setup-python@v5
         if: ${{ !contains(matrix.name, 'cuda') }}
-        with: { python-version: "3.12" }
+        with: { python-version: "3.12", architecture: "${{ matrix.python_arch }}" }
+      - name: The Windows on Arm build is an arm64 program
+        if: matrix.name == 'windows-arm64-cpu'
+        shell: bash
+        run: python -c "d=open('pkg/whisper-cli.exe','rb').read(); at=int.from_bytes(d[60:64],'little'); m=int.from_bytes(d[at+4:at+6],'little'); print(hex(m)); assert m==0xAA64"
       - name: Transcribe a real file with this build
         if: ${{ !contains(matrix.name, 'cuda') }}
         shell: bash
