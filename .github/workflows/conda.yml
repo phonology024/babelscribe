@@ -26,22 +26,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: rattler-build, from conda-forge (the runner's own conda)
-        run: |
-          conda="$CONDA/bin/conda"; [ "$RUNNER_OS" = Windows ] && conda="$CONDA/Scripts/conda.exe"
-          "$conda" create -y -q -p "$RUNNER_TEMP/rb" -c conda-forge --override-channels rattler-build
-          echo "CONDA_EXE=$conda" >> "$GITHUB_ENV"
+      - name: rattler-build, from conda-forge (with micromamba; not every runner has conda)
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          environment-name: rb
+          create-args: rattler-build
+          condarc: |
+            channels: [conda-forge]
 
       - name: Build the recipe (its own tests run too)
         run: |
-          "$CONDA_EXE" run -p "$RUNNER_TEMP/rb" rattler-build build --recipe packaging/conda-forge/recipe.yaml \
+          "$MAMBA_EXE" run -n rb rattler-build build --recipe packaging/conda-forge/recipe.yaml \
             --variant-config packaging/conda-forge/ci-variants.yaml -c conda-forge --output-dir "$RUNNER_TEMP/out"
 
       - name: Install the package it made into a new environment
         run: |
           out="$RUNNER_TEMP/out"; [ "$RUNNER_OS" = Windows ] && out="file:///$(cygpath -m "$RUNNER_TEMP/out")"
-          "$CONDA_EXE" create -y -q -p "$RUNNER_TEMP/bs" -c "$out" -c conda-forge --override-channels babelscribe
-          "$CONDA_EXE" list -p "$RUNNER_TEMP/bs" | grep -E "^(babelscribe|ffmpeg|imageio-ffmpeg|mcp|python) "
+          "$MAMBA_EXE" create -y -q -p "$RUNNER_TEMP/bs" -c "$out" -c conda-forge --override-channels babelscribe
+          "$MAMBA_EXE" list -p "$RUNNER_TEMP/bs" | tee installed.txt
+          for name in babelscribe ffmpeg imageio-ffmpeg mcp python; do grep -E "(^|[[:space:]])$name[[:space:]]" installed.txt; done
 
       - name: The installed package transcribes a real file, every format, and its MCP server answers
         run: |
@@ -49,6 +52,6 @@ jobs:
           cp tests/smoke/real_transcription.py "$RUNNER_TEMP/smoke.py"
           cp jfk.wav "$RUNNER_TEMP/jfk.wav"
           cd "$RUNNER_TEMP"      # away from the checkout: what runs is what the package installed
-          "$CONDA_EXE" run -p "$RUNNER_TEMP/bs" --no-capture-output python smoke.py jfk.wav
-          "$CONDA_EXE" run -p "$RUNNER_TEMP/bs" --no-capture-output python -c \
+          "$MAMBA_EXE" run -p "$RUNNER_TEMP/bs" python smoke.py jfk.wav
+          "$MAMBA_EXE" run -p "$RUNNER_TEMP/bs" python -c \
             "import babelscribe, sys; print(babelscribe.__file__); assert babelscribe.__file__.startswith(sys.prefix)"
