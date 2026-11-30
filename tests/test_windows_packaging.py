@@ -132,6 +132,21 @@ def test_the_winget_manifest_describes_the_installer_the_app_builds():
     assert value(installer, "UpgradeBehavior") == "install"
 
 
+def test_the_installer_and_the_manifest_agree_about_files_in_use_and_the_quiet_uninstall():
+    """winget runs QuietUninstallString as it is, and knows "close the app first" only by the exit code."""
+    nsi = (ROOT / "desktop/src-tauri/installer/installer.nsi").read_text(encoding="utf-8")
+    code = re.search(r"(?m)^!define BS_IN_USE_EXIT (\d+)", nsi).group(1)
+    assert re.search(rf"InstallerReturnCode: {code}\n\s+ReturnResponse: packageInUse", winget(WINGET_FILES[1]))
+    quiet = re.search(r'WriteRegStr SHCTX "\$\{UNINSTKEY\}" "QuietUninstallString" "(.+)"', nsi).group(1)
+    assert quiet == r'$\"$INSTDIR\uninstall.exe$\" /S _?=$INSTDIR', "silent, in place (so it is waited for), _?= last"
+    # nothing is written or removed before the look for files in use
+    install = nsi[nsi.index("Section Install"):nsi.index("SectionEnd", nsi.index("Section Install"))]
+    assert install.index('BS_REQUIRE_FREE "" Abort') < install.index('File "${MAINBINARYSRCPATH}"')
+    uninstall = nsi[nsi.index("Section Uninstall"):]
+    assert uninstall.index('BS_REQUIRE_FREE "un." Abort') < uninstall.index("connect remove --all'") \
+        < uninstall.index('Delete "$INSTDIR\\${MAINBINARYNAME}.exe"')
+
+
 def test_the_winget_hash_is_the_released_installers():
     from babelscribe import __version__
     url = f"https://github.com/phonology024/babelscribe/releases/download/v{__version__}/SHA256SUMS-desktop.txt"

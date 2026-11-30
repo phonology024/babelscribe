@@ -31,7 +31,17 @@ package cannot be a winget package, because winget has no installer type that ru
 | Scope | this user only (`%LOCALAPPDATA%\babelscribe`), no administrator |
 | Apps list entry | `HKCU\...\Uninstall\babelscribe`: name and publisher `babelscribe`; winget finds the app by it |
 | Upgrade | `UpgradeBehavior: install`: the new setup runs over the old one, nothing is uninstalled first |
+| Files in use | nothing is changed while a program uses a file of the install, such as `babelscribe-mcp.exe` run by a connected AI app: silent exit code 32 (`ExpectedReturnCodes`: `packageInUse`), a Retry / Cancel box otherwise. The program is not ended. A copy that fails puts the old version back |
+| Uninstall | winget runs the installer's `QuietUninstallString` (silent, and finished when it returns) |
 | Signing | none (see the README's note on SmartScreen) |
+
+The last three rows hold for installers built from this `installer.nsi`. The 0.6.1 installer writes no
+`QuietUninstallString` (`winget uninstall` reports success while its uninstall window is still waiting) and, run while
+`babelscribe-mcp.exe` is running, reports success and leaves the old one in place.
+
+`winget upgrade --uninstall-previous` is not the default: it asks winget to uninstall and then install, and that is what
+happens. winget runs the same command as for `winget uninstall`, so the uninstaller takes babelscribe out of the AI apps
+it was connected to; connect them again in the app.
 
 `tools/release.py` keeps them current: the version bump rewrites the version and the two URLs, and `--after-pypi` writes
 the installer's sha256 from the release's `SHA256SUMS-desktop.txt` (RELEASING.md, step 7). Keep only the three manifests
@@ -39,8 +49,13 @@ in `winget/`: winget reads every file in the folder it is given.
 
 Check them with `winget validate --manifest packaging/winget`. Installing from local manifests needs an administrator to
 allow it (`winget settings --enable LocalManifestFiles`), so the install, upgrade and uninstall tests run on a
-throw-away GitHub runner: `.github/workflows/winget.yml`, for pull requests that touch these manifests or `desktop/`.
-The script (`desktop/scripts/check_winget.ps1`) refuses to run anywhere else.
+throw-away GitHub runner, with `desktop/scripts/check_winget.ps1` (it refuses to run anywhere else):
+- `.github/workflows/winget.yml`, for pull requests that touch these manifests or `desktop/`: the released installer;
+- `desktop.yml`, for pull requests: the installer it has just built, after
+  `desktop/scripts/check_installer_in_use.ps1`.
+
+winget marks the installer of a **local** manifest as downloaded from the internet, and Windows then waits for an answer
+before starting it; the test turns that question off on the runner.
 
 ## Standalone build (no Python) — built by CI
 

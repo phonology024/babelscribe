@@ -12,7 +12,11 @@
 ;   - a running babelscribe is closed only after the user says OK, and the install and uninstall also end its engine.
 ;   - uninstalling takes babelscribe out of the AI apps it was connected to (`babelscribe-engine connect remove --all`),
 ;     but not on an update or a reinstall (/UPDATE, /KEEPAPPS).
-; Silent installs (/S) behave as before: nothing is started unless /R is given.
+;   - nothing is changed while a program is using a file of the install (babelscribe-mcp.exe, which a connected AI app
+;     keeps running): a Retry / Cancel box, or when silent the exit code 32. The old files are set aside until every new
+;     one is written, and put back if that fails, so an install is never half one version and half another;
+;   - QuietUninstallString, which winget runs: silent, and finished (with its exit code) when it returns.
+; Silent installs (/S) start nothing unless /R is given, as before.
 Unicode true
 ManifestDPIAware true
 ; Add in `dpiAwareness` `PerMonitorV2` to manifest for Windows 10 1607+ (note this should not affect lower versions since they should be able to ignore this and pick up `dpiAware` `true` set by `ManifestDPIAware true`)
@@ -104,6 +108,143 @@ ShowUninstDetails nevershow
 BrandingText " "
 Caption "${PRODUCTNAME}"
 OutFile "${OUTFILE}"
+
+; babelscribe: --- files in use, and an install that can be undone --------------------------------------------------
+; A silent NSIS setup skips a file it cannot write and still reports success, which left a mix of two versions.
+!define BS_IN_USE_EXIT 32                  ; Windows' "sharing violation"; the winget manifest calls it packageInUse
+!define BS_ASIDE "$INSTDIR\_rollback"      ; the old files, until the new ones are all there
+Var BSInUse                                ; a file found in use, or ""
+Var BSFailed
+Var BSRemoveNew                            ; undoing: also delete the files that have no old copy (they are new)
+
+; every file this setup writes, as a path under $INSTDIR
+!macro BS_EACH_FILE FN
+  Push "${MAINBINARYNAME}.exe"
+  Call ${FN}
+  {{#each resources}}
+    Push "{{this.[1]}}"
+    Call ${FN}
+  {{/each}}
+  {{#each binaries}}
+    Push "{{this}}"
+    Call ${FN}
+  {{/each}}
+  Push "uninstall.exe"
+  Call ${FN}
+!macroend
+
+!macro BS_IN_USE_FUNCTIONS UN
+; Opens one file the way the copy would (to write, others may read) and changes nothing. A running program and a loaded
+; library cannot be opened so.
+Function ${UN}BSProbe
+  Exch $R0
+  Push $R1
+  Push $R2
+  ${If} $BSInUse == ""
+  ${AndIf} "$INSTDIR\$R0" != $EXEPATH     ; an uninstaller running in place is not in its own way
+  ${AndIf} ${FileExists} "$INSTDIR\$R0"
+  ${AndIfNot} ${FileExists} "$INSTDIR\$R0\*.*"
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\$R0", i 0x40000000, i 1, p 0, i 3, i 0x80, p 0) p .R1 ?e'
+    Pop $R2
+    ${If} $R1 = -1
+      ${If} $R2 = 32       ; sharing violation
+      ${OrIf} $R2 = 33     ; lock violation
+      ${OrIf} $R2 = 5      ; access denied
+      ${OrIf} $R2 = 1224   ; mapped into a running program
+        StrCpy $BSInUse $R0
+      ${EndIf}
+    ${Else}
+      System::Call 'kernel32::CloseHandle(p R1)'
+    ${EndIf}
+  ${EndIf}
+  Pop $R2
+  Pop $R1
+  Pop $R0
+FunctionEnd
+
+; Sets $BSInUse. Looks for up to 5 s: a process that was just ended can hold its files a moment longer.
+Function ${UN}BSFindInUse
+  Push $R3
+  StrCpy $R3 0
+  ${Do}
+    StrCpy $BSInUse ""
+    !insertmacro BS_EACH_FILE ${UN}BSProbe
+    IntOp $R3 $R3 + 1
+    ${If} $BSInUse == ""
+    ${OrIf} $R3 >= 10
+      ${ExitDo}
+    ${EndIf}
+    Sleep 500
+  ${Loop}
+  Pop $R3
+FunctionEnd
+!macroend
+!insertmacro BS_IN_USE_FUNCTIONS ""
+!insertmacro BS_IN_USE_FUNCTIONS "un."
+
+; Goes on only when no file is in use. With someone there: ask until it is free or they give up. Silent: give up with the
+; exit code that says why. GIVEUP is Abort in a section and Quit in a page. The program that has the file is never ended.
+!macro BS_REQUIRE_FREE UN GIVEUP
+  !define BSID ${__LINE__}
+  bs_look_${BSID}:
+  Call ${UN}BSFindInUse
+  ${If} $BSInUse != ""
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Another program is using ${PRODUCTNAME}, usually an AI app connected to it (Claude Desktop, Cursor, Codex and others).$\n$\nQuit those apps completely, then click Retry. Nothing has been changed.$\n$\nIn use: $BSInUse" /SD IDCANCEL IDRETRY bs_look_${BSID}
+    SetErrorLevel ${BS_IN_USE_EXIT}
+    ${GIVEUP}
+  ${EndIf}
+  !undef BSID
+!macroend
+
+; moves one installed file out of the way (a folder in a file's place stays: the copy then fails and all is undone)
+Function BSSetAside
+  Exch $R0
+  Push $R1
+  ${If} ${FileExists} "$INSTDIR\$R0"
+  ${AndIfNot} ${FileExists} "$INSTDIR\$R0\*.*"
+    ${GetParent} "${BS_ASIDE}\$R0" $R1
+    CreateDirectory "$R1"
+    ClearErrors
+    Rename "$INSTDIR\$R0" "${BS_ASIDE}\$R0"
+    ${If} ${Errors}
+      StrCpy $BSFailed 1
+    ${EndIf}
+  ${EndIf}
+  Pop $R1
+  Pop $R0
+FunctionEnd
+
+Function BSPutBack
+  Exch $R0
+  ${If} ${FileExists} "${BS_ASIDE}\$R0"
+    Delete "$INSTDIR\$R0"
+    Rename "${BS_ASIDE}\$R0" "$INSTDIR\$R0"
+  ${ElseIf} $BSRemoveNew = 1
+  ${AndIfNot} ${FileExists} "$INSTDIR\$R0\*.*"
+    Delete "$INSTDIR\$R0"
+  ${EndIf}
+  Pop $R0
+FunctionEnd
+
+; back to what was there before this setup started. Does nothing once the install has finished, or has been undone.
+Function BSUndo
+  ${If} ${FileExists} "${BS_ASIDE}\unfinished"
+    !insertmacro BS_EACH_FILE BSPutBack
+    Delete "${BS_ASIDE}\unfinished"
+    RMDir /r "${BS_ASIDE}"
+  ${EndIf}
+FunctionEnd
+
+; the end of a setup that could not finish
+Function BSGiveUp
+  Call BSUndo
+  SetOutPath "$TEMP"                      ; a current folder cannot be removed
+  RMDir "$INSTDIR"                        ; only if it is empty: a first install that failed leaves nothing
+FunctionEnd
+
+Function .onInstFailed
+  Call BSGiveUp
+FunctionEnd
 
 ; We don't actually use this value as default install path,
 ; it's just for nsis to append the product name folder in the directory selector
@@ -387,6 +528,18 @@ Function PageLeaveReinstall
   ${EndIf}
 
   reinst_uninstall:
+    ; babelscribe: nothing may be removed while a file is in use. The app and its engine are closed first, as below.
+    ${If} $WixMode <> 1
+      ${IfNot} ${Silent}
+        StrCpy $PassiveMode 0
+      ${EndIf}
+      !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+      StrCpy $PassiveMode 1
+      nsExec::Exec 'taskkill /F /T /IM babelscribe-engine.exe'
+      Pop $0
+      !insertmacro BS_REQUIRE_FREE "" Quit
+    ${EndIf}
+
     HideWindow
     ClearErrors
 
@@ -821,6 +974,29 @@ Section Install
   nsExec::Exec 'taskkill /F /T /IM babelscribe-engine.exe'
   Pop $0
 
+  ; babelscribe: nothing is touched while another program is using a file
+  !insertmacro BS_REQUIRE_FREE "" Abort
+  Call BSUndo                             ; an earlier setup that was stopped half way: back to what it started from
+  RMDir /r "${BS_ASIDE}"
+  CreateDirectory "${BS_ASIDE}"
+  ClearErrors
+  FileOpen $0 "${BS_ASIDE}\unfinished" w
+  FileClose $0
+  StrCpy $BSFailed 0
+  StrCpy $BSRemoveNew 0
+  ${If} ${Errors}
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+  !insertmacro BS_EACH_FILE BSSetAside
+  ${If} $BSFailed = 1                     ; something took a file just now
+    Call BSGiveUp
+    SetErrorLevel ${BS_IN_USE_EXIT}
+    Abort
+  ${EndIf}
+  StrCpy $BSRemoveNew 1                   ; from here on, a file without an old copy is a new one
+  ClearErrors
+
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
 
@@ -855,6 +1031,15 @@ Section Install
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
+  ; babelscribe: every file is written, or the old version stays
+  ${If} ${Errors}
+    Call BSGiveUp
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+  Delete "${BS_ASIDE}\unfinished"
+  RMDir /r "${BS_ASIDE}"
+
   ; Save $INSTDIR in registry for future installations
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $INSTDIR
 
@@ -881,6 +1066,9 @@ Section Install
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${MANUFACTURER}"
   WriteRegStr SHCTX "${UNINSTKEY}" "InstallLocation" "$\"$INSTDIR$\""
   WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+  ; babelscribe: winget runs this as it is. `_?=` (last, unquoted) runs the uninstaller in place, so that it has
+  ; finished, with its exit code, when it returns; without it a copy carries on after the caller was told it worked.
+  WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S _?=$INSTDIR"
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoModify" "1"
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoRepair" "1"
 
@@ -969,6 +1157,11 @@ Section Uninstall
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
+  ; babelscribe: nothing is removed, and no AI app's settings change, while a program is using a file
+  nsExec::Exec 'taskkill /F /T /IM babelscribe-engine.exe'
+  Pop $0
+  !insertmacro BS_REQUIRE_FREE "un." Abort
+
   ; babelscribe: take babelscribe out of the AI apps it was connected to (Claude Desktop, Cursor, ...): their settings
   ; point at babelscribe-mcp.exe in this folder, which is about to be deleted. Not for an update or a reinstall, where the
   ; program stays where it is. Only entries that point at this program go; every file changed is kept as NAME.bak; a
@@ -1018,6 +1211,14 @@ Section Uninstall
 
   ; Delete uninstaller
   Delete "$INSTDIR\uninstall.exe"
+  ; babelscribe: running in place (`_?=`) it cannot delete itself, so it moves out of the folder
+  ${If} "$INSTDIR\uninstall.exe" == $EXEPATH
+    GetTempFileName $0
+    Delete $0
+    Rename "$INSTDIR\uninstall.exe" "$0"
+  ${EndIf}
+  SetOutPath "$TEMP"                      ; a current folder cannot be removed
+  RMDir /r "$INSTDIR\_rollback"
 
   {{#each resources_ancestors}}
   RMDir /REBOOTOK "$INSTDIR\\{{this}}"

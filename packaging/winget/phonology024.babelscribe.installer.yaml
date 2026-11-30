@@ -8,6 +8,9 @@ InstallModes:
 - silent
 - silentWithProgress
 UpgradeBehavior: install
+ExpectedReturnCodes:
+- InstallerReturnCode: 32
+  ReturnResponse: packageInUse
 ProductCode: babelscribe
 AppsAndFeaturesEntries:
 - DisplayName: babelscribe

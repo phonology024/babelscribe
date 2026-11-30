@@ -1,6 +1,7 @@
 # The winget manifests in packaging/winget, tried with winget on a throw-away Windows runner: validate, install,
 # upgrade over an older release and uninstall (desktop/scripts/check_winget.ps1). It installs the released installer the
-# manifests point at. Nothing is submitted anywhere.
+# manifests point at; desktop.yml runs the same script with the installer it has just built. Nothing is submitted
+# anywhere.
 name: winget
 on:
   pull_request:
@@ -34,6 +35,6 @@ jobs:
         with:
           name: winget-logs
           path: |
-            ~/AppData/Local/Packages/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe/LocalState/DiagOutputDir/*.log
+            ${{ runner.temp }}/winget-check/*.log
             ${{ runner.temp }}/winget-check/*.png
           if-no-files-found: ignore

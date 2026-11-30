@@ -1,45 +1,31 @@
-# CI check of the winget manifests (see .github/workflows/winget.yml): validate, install, upgrade over an older
-# release (with AI apps connected, and with babelscribe-mcp.exe running) and uninstall, all through winget.
+# CI check of the winget manifests: validate, install, upgrade over an older release (with AI apps connected, and with
+# babelscribe-mcp.exe running) and uninstall, all through winget.
 #
-#   check_winget.ps1 -Manifest packaging/winget
+#   check_winget.ps1 -Manifest packaging/winget                                   # the released installer they point at
+#   check_winget.ps1 -Manifest packaging/winget -Setup out/babelscribe-setup.exe  # this build's installer instead
+#
+# With -Setup every check has to pass. Without it, a released installer that writes no QuietUninstallString yet cannot
+# pass the checks of what came with that entry; those are reported as warnings.
 #
 # FOR A THROW-AWAY GITHUB RUNNER ONLY: it installs and uninstalls babelscribe and writes AI-app settings in the user's
 # folders. It refuses to run anywhere else, and where babelscribe is already installed.
 param(
   [Parameter(Mandatory)] [string] $Manifest,
+  [string] $Setup,
   [string] $OldVersion = "0.6.0"          # any earlier release with babelscribe-setup.exe: what people upgrade from
 )
 $ErrorActionPreference = "Stop"
-if ($env:GITHUB_ACTIONS -ne "true" -or $env:RUNNER_ENVIRONMENT -ne "github-hosted") {
-  throw "check_winget.ps1 runs only on a GitHub-hosted runner: it installs and uninstalls babelscribe"
-}
-$dir = Join-Path $env:LOCALAPPDATA "babelscribe"
-$key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\babelscribe"
-if ((Test-Path $dir) -or (Test-Path $key)) { throw "babelscribe is already installed here: this check would remove it" }
-$here = $PSScriptRoot
-$engine = Join-Path $dir "babelscribe-engine.exe"
+. (Join-Path $PSScriptRoot "installer_checks.ps1")
+Assert-NoInstall
 $work = Join-Path $env:RUNNER_TEMP "winget-check"
 New-Item -ItemType Directory -Force $work | Out-Null
-$script:failed = @()
+$script:fixed = [bool]$Setup             # does the installer under test have to pass everything?
 
-function Check($ok, $what) {
-  if ($ok) { Write-Host "ok    $what" } else { Write-Host "FAIL  $what"; $script:failed += $what }
+function Expect($ok, $what) {
+  if ($script:fixed) { Check $ok $what }
+  elseif ($ok) { Write-Host "ok    $what" }
+  else { Write-Host "::warning::the released installer fails this: $what" }
 }
-function Need($ok, $what) { Check $ok $what; if (-not $ok) { Finish } }
-function Finish {
-  if ($script:failed.Count) { throw ("$($script:failed.Count) check(s) failed:`n  " + ($script:failed -join "`n  ")) }
-}
-
-function Save-Screen($path) {
-  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-  $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-  $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-  $g.Dispose(); $bmp.Dispose()
-}
-$script:shots = 0
 
 # winget with a time limit: a window nobody can click must fail the check, not hang the job
 function Invoke-Winget([string[]] $arguments, [int] $seconds = 600) {
@@ -51,152 +37,164 @@ function Invoke-Winget([string[]] $arguments, [int] $seconds = 600) {
   $done = $p.WaitForExit($seconds * 1000)
   if (-not $done) {
     Write-Host "winget did not finish in $seconds s. Windows open:"
-    Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "   $($_.ProcessName): $($_.MainWindowTitle)" }
-    $script:shots++
-    try { Save-Screen (Join-Path $work "stuck-$($script:shots).png") } catch { Write-Host "no screenshot: $_" }
+    Show-Windows
+    Save-Screen (Join-Path $work "stuck-$([DateTime]::Now.ToString('HHmmss')).png")
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
     Get-Process | Where-Object { $_.ProcessName -match "^(Un_[A-Z]|uninstall|babelscribe-setup)" } | Stop-Process -Force -ErrorAction SilentlyContinue
   }
-  Get-Content $out, $err -ErrorAction SilentlyContinue | Where-Object { $_ -match "\w{3}" } | ForEach-Object { Write-Host "   $_" }
-  [pscustomobject]@{ Done = $done; Code = $(if ($done) { $p.ExitCode } else { $null }) }
+  $said = @(Get-Content $out, $err -ErrorAction SilentlyContinue | Where-Object { $_ -match "\w{3}" })
+  $said | ForEach-Object { Write-Host "   $_" }
+  [pscustomobject]@{ Done = $done; Code = $(if ($done) { $p.ExitCode } else { $null }); Said = ($said -join "`n") }
 }
 $quiet = @("--silent", "--accept-source-agreements", "--disable-interactivity")
 function Invoke-Install($from) { Invoke-Winget (@("install", "--manifest", $from, "--accept-package-agreements") + $quiet) }
 function Invoke-Upgrade($from, [string[]] $more = @()) { Invoke-Winget (@("upgrade", "--manifest", $from, "--accept-package-agreements") + $quiet + $more) }
 function Invoke-Uninstall($from) { Invoke-Winget (@("uninstall", "--manifest", $from) + $quiet) 180 }
 
-function Installed-Version { (Get-ItemProperty $key -ErrorAction SilentlyContinue).DisplayVersion }
-function Wait-Gone {
-  for ($i = 0; $i -lt 120 -and ((Test-Path $dir) -or (Test-Path $key)); $i++) { Start-Sleep -Milliseconds 500 }
-  -not ((Test-Path $dir) -or (Test-Path $key))
-}
-# between scenarios: whatever the last one left, start from a computer without babelscribe
-function Clear-Install {
-  Get-Process babelscribe, babelscribe-engine, babelscribe-mcp -ErrorAction SilentlyContinue | Stop-Process -Force
-  $un = Join-Path $dir "uninstall.exe"
-  if (Test-Path $un) { Start-Process $un -ArgumentList "/S" -Wait; $null = Wait-Gone }
-  if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-  if (Test-Path $key) { Remove-Item $key -Recurse -Force }
-}
-function Snapshot {
-  $files = @{}
-  Get-ChildItem $dir -Recurse -File | ForEach-Object { $files[$_.FullName.Substring($dir.Length + 1)] = (Get-FileHash $_.FullName).Hash }
-  $files
-}
-# the installed folder against a clean install of the new version
-function Compare-Install($clean, $what) {
-  $now = Snapshot
-  $missing = @($clean.Keys | Where-Object { -not $now.ContainsKey($_) })
-  $changed = @($clean.Keys | Where-Object { $now.ContainsKey($_) -and $now[$_] -ne $clean[$_] })
-  $extra = @($now.Keys | Where-Object { -not $clean.ContainsKey($_) })
-  Check ($missing.Count -eq 0) "${what}: no file of the new version is missing ($($missing.Count): $(($missing | Sort-Object | Select-Object -First 8) -join ', '))"
-  Check ($changed.Count -eq 0) "${what}: every file is the new version's ($($changed.Count) are not: $(($changed | Sort-Object | Select-Object -First 8) -join ', '))"
-  Check ($extra.Count -eq 0) "${what}: no file of the old version is left over ($($extra.Count): $(($extra | Sort-Object | Select-Object -First 20) -join ', '))"
-}
-function Connections($step, $what) {
-  if ($step -eq "prepare") { python (Join-Path $here "check_connect_uninstall.py") prepare $engine }
-  else { python (Join-Path $here "check_connect_uninstall.py") $step }
-  Check ($LASTEXITCODE -eq 0) $what
+# a copy of the manifests for another installer
+function Copy-Manifest($name, $version, $url, $sha) {
+  $to = Join-Path $work $name
+  New-Item -ItemType Directory -Force $to | Out-Null
+  Get-ChildItem $source -Filter *.yaml | ForEach-Object {
+    $text = (Get-Content $_.FullName -Raw).Replace($released, $version)
+    $text = $text -replace "InstallerUrl: \S+", "InstallerUrl: $url"
+    $text = $text -replace "InstallerSha256: [0-9A-Fa-f]{64}", "InstallerSha256: $sha"
+    Set-Content (Join-Path $to $_.Name) $text -Encoding ascii
+  }
+  $to
 }
 
-# ---- winget itself, and the manifests ------------------------------------------------------------------------------
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "this runner has no winget" }
-Write-Host "winget $(winget --version)"
-winget settings --enable LocalManifestFiles --disable-interactivity        # this runner only; needs an administrator
-Need ($LASTEXITCODE -eq 0) "local manifests are allowed on this runner"
-$new = (Resolve-Path $Manifest).Path
-winget validate --manifest $new --disable-interactivity
-Need ($LASTEXITCODE -eq 0) "winget validate accepts $Manifest"
-$version = [regex]::Match((Get-Content (Join-Path $new "phonology024.babelscribe.yaml") -Raw), "(?m)^PackageVersion: (\S+)").Groups[1].Value
-Need ($version -and $version -ne $OldVersion) "the manifest is for $version, the upgrade test starts from $OldVersion"
+$server = $null
+try {
+  # ---- winget itself, and the manifests ----------------------------------------------------------------------------
+  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw "this runner has no winget" }
+  Write-Host "winget $(winget --version)"
+  winget settings --enable LocalManifestFiles --disable-interactivity        # this runner only; needs an administrator
+  Need ($LASTEXITCODE -eq 0) "local manifests are allowed on this runner"
+  $source = (Resolve-Path $Manifest).Path
+  winget validate --manifest $source --disable-interactivity
+  Need ($LASTEXITCODE -eq 0) "winget validate accepts $Manifest"
+  $released = [regex]::Match((Get-Content (Join-Path $source "phonology024.babelscribe.yaml") -Raw), "(?m)^PackageVersion: (\S+)").Groups[1].Value
+  Need ($released -and $released -ne $OldVersion) "the manifest is for $released, the upgrade test starts from $OldVersion"
+  $new = $source
+  if ($Setup) {
+    # this build's installer, from a web server on this runner (a manifest takes only a web address)
+    $served = Join-Path $work "served"
+    New-Item -ItemType Directory -Force $served | Out-Null
+    Copy-Item $Setup (Join-Path $served "babelscribe-setup.exe")
+    $server = Start-Process python -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", $served `
+      -PassThru -WindowStyle Hidden
+    Start-Sleep -Seconds 3
+    $new = Copy-Manifest "this-build" $released "http://127.0.0.1:8765/babelscribe-setup.exe" (Get-FileHash $Setup -Algorithm SHA256).Hash
+    winget validate --manifest $new --disable-interactivity
+    Need ($LASTEXITCODE -eq 0) "winget validate accepts the manifests for this build"
+  }
+  $old = Copy-Manifest "old" $OldVersion "https://github.com/phonology024/babelscribe/releases/download/v$OldVersion/babelscribe-setup.exe" (Get-ReleasedSha $OldVersion)
 
-# the same manifests, pointing at the older release
-$old = Join-Path $work "old"
-New-Item -ItemType Directory -Force $old | Out-Null
-$sums = (Invoke-WebRequest "https://github.com/phonology024/babelscribe/releases/download/v$OldVersion/SHA256SUMS-desktop.txt" -UseBasicParsing).Content
-if ($sums -is [byte[]]) { $sums = [Text.Encoding]::ASCII.GetString($sums) }
-$oldSha = [regex]::Match($sums, "([0-9a-f]{64})\s+babelscribe-setup\.exe").Groups[1].Value.ToUpper()
-Need ($oldSha.Length -eq 64) "the checksum of the $OldVersion installer"
-Get-ChildItem $new -Filter *.yaml | ForEach-Object {
-  $text = (Get-Content $_.FullName -Raw).Replace($version, $OldVersion)
-  $text = $text -replace "InstallerSha256: [0-9A-Fa-f]{64}", "InstallerSha256: $oldSha"
-  Set-Content (Join-Path $old $_.Name) $text -Encoding ascii
+  if (-not $Setup) {
+    # ---- 0. what Windows does with a local manifest -----------------------------------------------------------------
+    Write-Host "`n== 0. install from the local manifest with Windows as it comes"
+    $r = Invoke-Winget (@("install", "--manifest", $new, "--accept-package-agreements") + $quiet) 90
+    Write-Host "result: finished $($r.Done), exit $($r.Code), Apps list '$(Get-InstalledVersion)'"
+    Clear-Install
+  }
+  # winget marks the installer of a local manifest as downloaded from the internet, and Windows then asks before
+  # starting it. Nobody can answer here: not asked on this throw-away runner (this process and what it starts).
+  $env:SEE_MASK_NOZONECHECKS = "1"
+
+  # ---- 1. a clean install ------------------------------------------------------------------------------------------
+  Write-Host "`n== 1. clean install of $released"
+  $r = Invoke-Install $new                  # winget checks the download against InstallerSha256
+  Need ($r.Done -and $r.Code -eq 0) "winget install succeeds ($($r.Code))"
+  $why = Get-InstallProblem $released
+  Check (-not $why) "the files, shortcuts and Apps list entry are as expected, for this user only $why"
+  Check (-not (Get-Process babelscribe -ErrorAction SilentlyContinue)) "a winget install does not start the app"
+  $list = winget list --id ARP\User\X64\babelscribe --accept-source-agreements --disable-interactivity | Out-String
+  Check ($list -match [regex]::Escape($released)) "winget list sees babelscribe $released"
+  $hasQuiet = [bool](Get-ItemProperty $key).QuietUninstallString
+  if ($Setup) { Need $hasQuiet "this build writes QuietUninstallString" } else { $script:fixed = $hasQuiet }
+  Write-Host "the installer under test writes QuietUninstallString: $hasQuiet"
+  $clean = Get-Snapshot
+
+  # ---- 2. winget uninstall, first while an AI app has the MCP server running ---------------------------------------
+  Write-Host "`n== 2. winget uninstall"
+  Test-Connections "prepare" "AI apps connected before the uninstall"
+  if ($script:fixed) {
+    $mcp = Start-McpServer
+    $r = Invoke-Uninstall $new
+    Check ($r.Done -and $r.Code -ne 0) "with the MCP server running, winget uninstall does not report success ($($r.Code))"
+    Check (-not $mcp.HasExited) "the AI app's MCP server was not ended"
+    Compare-Install $clean "refused uninstall"
+    Test-Connections "kept" "a refused uninstall leaves every AI app connected"
+    Stop-McpServer $mcp
+  }
+  $r = Invoke-Uninstall $new
+  Expect ($r.Done -and $r.Code -eq 0) "winget uninstall finishes by itself (finished: $($r.Done), exit $($r.Code))"
+  $goneAtOnce = -not ((Test-Path $dir) -or (Test-Path $key))
+  Expect $goneAtOnce "the program, its folder and the Apps list entry are gone when winget returns"
+  if ($goneAtOnce) { Test-Connections "verify" "a real uninstall takes babelscribe out of the AI apps" }
+  else { Show-Windows; Save-Screen (Join-Path $work "after-uninstall.png") }
+  Get-Process | Where-Object { $_.ProcessName -match "^Un_[A-Z]" } | Stop-Process -Force
+  Clear-Install
+
+  # ---- 3. upgrade over the older release, with AI apps connected ---------------------------------------------------
+  Write-Host "`n== 3. winget upgrade $OldVersion -> $released with AI apps connected"
+  $r = Invoke-Install $old
+  Need ($r.Done -and $r.Code -eq 0 -and (Get-InstalledVersion) -eq $OldVersion) "$OldVersion installed through winget"
+  Test-Connections "prepare" "AI apps connected to $OldVersion"
+  $r = Invoke-Upgrade $new
+  Check ($r.Done -and $r.Code -eq 0) "winget upgrade succeeds ($($r.Code))"
+  Check ((Get-InstalledVersion) -eq $released) "the Apps list says $released ($(Get-InstalledVersion))"
+  Test-Connections "kept" "the upgrade left every AI app connected"
+  Compare-Install $clean "upgrade against a clean install"
+  Clear-Install
+
+  # ---- 4. upgrade while an AI app has babelscribe-mcp.exe running --------------------------------------------------
+  Write-Host "`n== 4. winget upgrade while babelscribe-mcp.exe is running"
+  $r = Invoke-Install $old
+  Need ($r.Done -and $r.Code -eq 0) "$OldVersion installed again"
+  $before = Get-Snapshot
+  $mcp = Start-McpServer
+  $r = Invoke-Upgrade $new
+  Write-Host "result: finished $($r.Done), exit $($r.Code), Apps list $(Get-InstalledVersion), MCP server still running: $(-not $mcp.HasExited)"
+  Expect ($r.Done -and $r.Code -ne 0) "the upgrade does not report success"
+  Expect ($r.Said -match "(?i)currently running|in use") "winget says the application is in use"
+  Check (-not $mcp.HasExited) "the AI app's MCP server was not ended"
+  if ($script:fixed) {
+    Check ((Get-InstalledVersion) -eq $OldVersion) "the Apps list still says $OldVersion ($(Get-InstalledVersion))"
+    Compare-Install $before "refused upgrade (still wholly $OldVersion)"
+  } else {
+    $now = Get-Snapshot
+    $stale = @($clean.Keys | Where-Object { $now.ContainsKey($_) -and $now[$_] -ne $clean[$_] })
+    Expect ($stale.Count -eq 0) "no mix of two versions (files left old: $($stale -join ', '))"
+  }
+  Stop-McpServer $mcp
+  if ($script:fixed) {
+    $r = Invoke-Upgrade $new
+    Check ($r.Done -and $r.Code -eq 0) "once the AI app is closed the same upgrade succeeds ($($r.Code))"
+    Compare-Install $clean "upgrade after closing the AI app"
+  }
+  Clear-Install
+
+  # ---- 5. an upgrade that uninstalls first (winget upgrade --uninstall-previous) -----------------------------------
+  # The flag asks for a real uninstall and then an install, so the AI apps are disconnected, as by any uninstall. What
+  # must hold: the new version is whole. It needs an installed version that has QuietUninstallString.
+  if ($script:fixed) {
+    Write-Host "`n== 5. winget upgrade --uninstall-previous"
+    $r = Invoke-Install $new
+    Need ($r.Done -and $r.Code -eq 0) "$released installed again"
+    Set-ItemProperty $key DisplayVersion $OldVersion        # stands for an older release with the same uninstall entry
+    $r = Invoke-Upgrade $new @("--uninstall-previous")
+    Check ($r.Done -and $r.Code -eq 0) "it succeeds ($($r.Code))"
+    Start-Sleep -Seconds 20                                 # time for anything still running to remove files
+    Check ((Get-InstalledVersion) -eq $released) "the Apps list says $released ($(Get-InstalledVersion))"
+    Compare-Install $clean "after --uninstall-previous"
+    Clear-Install
+  }
+
+  Finish
+  Write-Host "`nall winget checks passed"
+} finally {
+  if ($server -and -not $server.HasExited) { $server.Kill() }
+  Copy-Item "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir\*.log" $work -ErrorAction SilentlyContinue
 }
-
-# ---- 0. what Windows does with a local manifest -----------------------------------------------------------------------
-Write-Host "`n== 0. install from the local manifest with Windows as it comes"
-$r = Invoke-Winget (@("install", "--manifest", $new, "--accept-package-agreements") + $quiet) 150
-Write-Host "result: finished $($r.Done), exit $($r.Code), Apps list '$(Installed-Version)'"
-Clear-Install
-$env:SEE_MASK_NOZONECHECKS = "1"           # this process and what it starts, on this throw-away runner
-
-# ---- 1. a clean install --------------------------------------------------------------------------------------------
-Write-Host "`n== 1. clean install of $version"
-$r = Invoke-Install $new                          # winget checks the download against InstallerSha256
-Need ($r.Done -and $r.Code -eq 0) "winget install succeeds ($($r.Code))"
-$why = $null
-try { & (Join-Path $here "check_install.ps1") -Step installed -Version $version } catch { $why = "$_" }
-Check (-not $why) "the files, shortcuts and Apps list entry are as expected, for this user only $why"
-Check (-not (Get-Process babelscribe -ErrorAction SilentlyContinue)) "a winget install does not start the app"
-$list = winget list --id ARP\User\X64\babelscribe --accept-source-agreements --disable-interactivity | Out-String
-Check ($list -match [regex]::Escape($version)) "winget list sees babelscribe $version"
-$clean = Snapshot
-
-Write-Host "`n== 2. winget uninstall"
-Connections "prepare" "AI apps connected before the uninstall"
-$r = Invoke-Uninstall $new
-Check ($r.Done -and $r.Code -eq 0) "winget uninstall finishes by itself, with no window to click (finished: $($r.Done), exit $($r.Code))"
-Check (Wait-Gone) "it removed the program and the Apps list entry"
-if ($r.Done -and -not (Test-Path $engine)) { Connections "verify" "a real uninstall takes babelscribe out of the AI apps" }
-Clear-Install
-
-# ---- 3. upgrade over the older release, with AI apps connected -----------------------------------------------------
-Write-Host "`n== 3. winget upgrade $OldVersion -> $version with AI apps connected"
-$r = Invoke-Install $old
-Need ($r.Done -and $r.Code -eq 0 -and (Installed-Version) -eq $OldVersion) "$OldVersion installed through winget"
-Connections "prepare" "AI apps connected to $OldVersion"
-$r = Invoke-Upgrade $new
-Check ($r.Done -and $r.Code -eq 0) "winget upgrade succeeds ($($r.Code))"
-Check ((Installed-Version) -eq $version) "the Apps list says $version ($(Installed-Version))"
-Connections "kept" "the upgrade left every AI app connected"
-Compare-Install $clean "upgrade"
-Clear-Install
-
-# ---- 4. upgrade while an AI app has babelscribe-mcp.exe running ----------------------------------------------------
-Write-Host "`n== 4. winget upgrade while babelscribe-mcp.exe is running"
-$r = Invoke-Install $old
-Need ($r.Done -and $r.Code -eq 0) "$OldVersion installed again"
-$psi = New-Object System.Diagnostics.ProcessStartInfo (Join-Path $dir "babelscribe-mcp.exe")
-$psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
-$mcp = [System.Diagnostics.Process]::Start($psi)
-$mcp.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}')
-$mcp.StandardInput.Flush()
-$answer = $mcp.StandardOutput.ReadLineAsync()
-Need ($answer.Wait(90000) -and $answer.Result -match '"serverInfo"') "babelscribe-mcp.exe $OldVersion is running and answering"
-$r = Invoke-Upgrade $new
-Write-Host "result: finished $($r.Done), exit $($r.Code), Apps list $(Installed-Version), MCP server still running: $(-not $mcp.HasExited)"
-$ok = $r.Done -and $r.Code -eq 0
-if ($ok) {
-  Check ((Installed-Version) -eq $version) "an upgrade that reports success is registered as $version"
-  Compare-Install $clean "upgrade with the MCP server running"
-} else {
-  Check ((Installed-Version) -eq $OldVersion) "an upgrade that fails leaves $OldVersion registered ($(Installed-Version))"
-  $v = & $engine --version 2>&1 | Out-String
-  Check ($LASTEXITCODE -eq 0 -and $v -match [regex]::Escape($OldVersion)) "and $OldVersion still runs ($($v.Trim()))"
-}
-if (-not $mcp.HasExited) { $mcp.Kill(); $null = $mcp.WaitForExit(15000) }
-Clear-Install
-
-# ---- 5. upgrade that uninstalls first (winget upgrade --uninstall-previous) ----------------------------------------
-Write-Host "`n== 5. winget upgrade --uninstall-previous with AI apps connected"
-$r = Invoke-Install $old
-Need ($r.Done -and $r.Code -eq 0) "$OldVersion installed again"
-Connections "prepare" "AI apps connected to $OldVersion"
-$r = Invoke-Upgrade $new @("--uninstall-previous")
-Check ($r.Done -and $r.Code -eq 0) "it finishes by itself ($($r.Done), $($r.Code))"
-Check ((Installed-Version) -eq $version) "the Apps list says $version ($(Installed-Version))"
-if (Test-Path $engine) { Connections "kept" "an upgrade that uninstalls first leaves every AI app connected" }
-Clear-Install
-
-Finish
-Write-Host "`nall winget checks passed"
