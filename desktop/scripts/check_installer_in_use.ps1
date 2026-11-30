@@ -201,6 +201,52 @@ Check ((Invoke-Silent $Setup "/S") -eq 0) "the next setup succeeds"
 Compare-Install $clean "afterwards, against a clean install"
 Clear-Install
 
+Write-Host "`n== read-only files are not files in use"
+Install-Old
+Set-ItemProperty (Join-Path $dir "babelscribe-mcp.exe") IsReadOnly $true
+$library = Get-ChildItem (Join-Path $dir "_internal") -Filter *.dll | Select-Object -First 1
+Set-ItemProperty $library.FullName IsReadOnly $true
+$code = Invoke-Silent $Setup "/S"
+Check ($code -eq 0) "the setup replaces them ($code)"
+Compare-Install $clean "afterwards, against a clean install"
+Set-ItemProperty (Join-Path $dir "babelscribe-mcp.exe") IsReadOnly $true
+$mcp = Start-McpServer
+$code = Invoke-Silent $Setup "/S"
+Check ($code -eq $IN_USE) "read-only and running is still in use ($code)"
+Stop-McpServer $mcp
+Set-ItemProperty (Join-Path $dir "babelscribe-mcp.exe") IsReadOnly $true
+$code = Invoke-QuietUninstall
+Check ($code -eq 0) "a read-only file does not stop the uninstall ($code)"
+Check (Wait-FolderGone) "and nothing is left"
+Clear-Install
+
+Write-Host "`n== a file this user may not move: not 'in use', and the old version stays"
+Install-Old
+$mine = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+$held = Join-Path $dir "babelscribe-mcp.exe"
+icacls $held /deny "${mine}:(D)" | Out-Null          # may not delete or move the file ...
+icacls $dir /deny "${mine}:(DC)" | Out-Null          # ... nor remove what is in its folder
+$before = Get-Snapshot
+$code = Invoke-Silent $Setup "/S"
+Check ($code -eq 2) "exit code 2, not $IN_USE ($code)"
+Compare-Install $before "afterwards (still wholly $OldVersion)"
+Check ((Get-InstalledVersion) -eq $OldVersion) "the Apps list still says $OldVersion"
+$p = Start-Process $Setup -PassThru                    # by double-click: it says what is wrong, and does not loop
+$null = $p.Handle
+$box = Wait-Window { $_.Text -match "could not be written" }
+Check ($null -ne $box) "the installer says a file could not be written"
+Start-Sleep -Seconds 2
+Save-Screen (Join-Path $Shots "cannot-write.png")
+if ($box) { Push-Button $box 2 }                       # the one button of the box (OK answers to Cancel's number)
+if (-not $p.WaitForExit(10000)) { Get-Process -Id $p.Id | ForEach-Object { $null = $_.CloseMainWindow() } }
+$closed = $p.WaitForExit(30000)
+Check $closed "it ends"
+if ($closed) { Check ($p.ExitCode -eq 2) "with exit code 2 ($($p.ExitCode))" } else { $p.Kill() }
+Compare-Install $before "afterwards"
+icacls $held /remove:d "$mine" | Out-Null
+icacls $dir /remove:d "$mine" | Out-Null
+Clear-Install
+
 Write-Host "`n== another program's _internal and licenses in a chosen folder are not touched"
 $shared = Join-Path $env:RUNNER_TEMP "shared folder"
 New-Item -ItemType Directory -Force (Join-Path $shared "_internal"), (Join-Path $shared "licenses") | Out-Null
@@ -241,6 +287,25 @@ Stop-McpServer $mcp
 Check ((Invoke-QuietUninstall) -eq 0) "then it succeeds"
 Check (Wait-FolderGone $elsewhere) "and the folder is gone"
 Remove-Item "HKCU:\Software\babelscribe" -Recurse -Force -ErrorAction SilentlyContinue   # it remembers the chosen folder
+Clear-Install
+
+Write-Host "`n== folders whose names cmd could read as something else"
+$symbols = Join-Path $env:RUNNER_TEMP "a (x86) & b ^ c !d\babelscribe"
+Need ((Invoke-Silent $Setup "/S /D=$symbols") -eq 0) "installed to $symbols"
+Check ((Invoke-QuietUninstall) -eq 0) "quiet uninstall"
+Check (Wait-FolderGone $symbols) "the folder is gone"
+Remove-Item "HKCU:\Software\babelscribe" -Recurse -Force -ErrorAction SilentlyContinue
+Clear-Install
+$percent = Join-Path $env:RUNNER_TEMP "100% %USERNAME% done\babelscribe"
+Need ((Invoke-Silent $Setup "/S /D=$percent") -eq 0) "installed to $percent"
+$code = Invoke-QuietUninstall
+Check ($code -eq 0) "quiet uninstall ($code)"
+Check (-not (Test-Path (Join-Path $percent "babelscribe-engine.exe"))) "the program is gone"
+Start-Sleep -Seconds 15
+$left = @(Get-ChildItem -LiteralPath $percent -Recurse -Force | ForEach-Object { $_.Name })
+Check (($left -join ",") -eq "uninstall.exe") "with a % in the path only the uninstaller's file is left ($($left -join ', '))"
+Remove-Item -LiteralPath $percent -Recurse -Force
+Remove-Item "HKCU:\Software\babelscribe" -Recurse -Force -ErrorAction SilentlyContinue
 Clear-Install
 
 Finish

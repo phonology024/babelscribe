@@ -32,7 +32,7 @@ package cannot be a winget package, because winget has no installer type that ru
 | Apps list entry | `HKCU\...\Uninstall\babelscribe`: name and publisher `babelscribe`; winget finds the app by it |
 | Upgrade | `UpgradeBehavior: install`: the new setup runs over the old one, nothing is uninstalled first. The app's `_internal` and `licenses` folders are replaced as a whole, so no file of the old version stays in them |
 | Files in use | nothing is changed while a program uses a file of the install, such as `babelscribe-mcp.exe` run by a connected AI app: silent exit code 32 (`ExpectedReturnCodes`: `packageInUse`), a Retry / Cancel box otherwise. The program is not ended. A copy that fails puts the old version back |
-| Uninstall | winget runs the installer's `QuietUninstallString`: silent, and the program is gone when it returns, with its exit code. The uninstaller's own file and the empty folder follow a few seconds later |
+| Uninstall | winget runs the installer's `QuietUninstallString`: silent, and the program is gone when it returns, with its exit code. The uninstaller's own file and the empty folder follow a few seconds later; in a folder with a `%` in its path that file is left |
 | Signing | none (see the README's note on SmartScreen) |
 
 The last three rows hold for installers built from this `installer.nsi`. The 0.6.1 installer writes no

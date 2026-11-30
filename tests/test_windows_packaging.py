@@ -143,6 +143,11 @@ def test_the_installer_and_the_manifest_agree_about_files_in_use_and_the_quiet_u
     cleanup = re.search(r"(?m)^\s*ExecShell .*$", nsi).group(0)
     assert 'if not exist "$INSTDIR\\${MAINBINARYNAME}.exe" (del /f /q "$INSTDIR\\uninstall.exe" & rmdir "$INSTDIR")' in cleanup
     assert "rmdir /s" not in cleanup.lower(), "only an empty folder is removed"
+    assert '""$SYSDIR\\ping.exe" -n' in cleanup, "by full path: cmd looks in its current folder first"
+    assert '${UnStrLoc} $0 "$INSTDIR$SYSDIR" "%" ">"' in nsi, "cmd expands % even between quotes"
+    # "access denied" is not "in use": a read-only file or a permission gets it, and asking to close apps never ends
+    probe = nsi[nsi.index("Function ${UN}BSProbe"):nsi.index("FunctionEnd", nsi.index("Function ${UN}BSProbe"))]
+    assert re.findall(r"\$R2 = (\d+)\b", probe[probe.index("${If} $R1 = -1"):]) == ["32", "33", "1224"]
     # nothing is written or removed before the look for files in use
     install = nsi[nsi.index("Section Install"):nsi.index("SectionEnd", nsi.index("Section Install"))]
     assert install.index('BS_REQUIRE_FREE "" Abort') < install.index('File "${MAINBINARYSRCPATH}"')

@@ -50,6 +50,7 @@ ManifestDPIAwareness PerMonitorV2
 !include "StrFunc.nsh"
 ${StrCase}
 ${StrLoc}
+${UnStrLoc} ; babelscribe
 
 {{#if installer_hooks}}
 !include "{{installer_hooks}}"
@@ -139,8 +140,10 @@ Var BSOwnLicenses
 !macroend
 
 !macro BS_IN_USE_FUNCTIONS UN
-; Opens one file the way the copy would (to write, others may read) and changes nothing. A running program and a loaded
-; library cannot be opened so.
+; Opens one file the way the copy would (to write, others may read). A running program and a loaded library fail with
+; a sharing violation. "Access denied" is not "in use": a read-only file gets it, in use or not, so that mark is taken
+; off (the file is about to be replaced or removed) and the file is opened again; permissions that forbid writing get it
+; too, and are left to the copy or the removal, which report that for what it is.
 Function ${UN}BSProbe
   Exch $R0
   Push $R1
@@ -149,12 +152,16 @@ Function ${UN}BSProbe
   ${AndIf} "$INSTDIR\$R0" != $EXEPATH     ; an uninstaller running in place is not in its own way
   ${AndIf} ${FileExists} "$INSTDIR\$R0"
   ${AndIfNot} ${FileExists} "$INSTDIR\$R0\*.*"
+    System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR\$R0") i .R2'
+    IntOp $R2 $R2 & 1        ; read-only
+    ${If} $R2 = 1
+      SetFileAttributes "$INSTDIR\$R0" NORMAL
+    ${EndIf}
     System::Call 'kernel32::CreateFileW(w "$INSTDIR\$R0", i 0x40000000, i 1, p 0, i 3, i 0x80, p 0) p .R1 ?e'
     Pop $R2
     ${If} $R1 = -1
       ${If} $R2 = 32       ; sharing violation
       ${OrIf} $R2 = 33     ; lock violation
-      ${OrIf} $R2 = 5      ; access denied
       ${OrIf} $R2 = 1224   ; mapped into a running program
         StrCpy $BSInUse $R0
       ${EndIf}
@@ -313,6 +320,9 @@ FunctionEnd
 Function .onInstFailed
   Call BSGiveUp
 FunctionEnd
+
+; a file could not be moved or written, and nothing holds it: permissions, a full disk, something in a file's place
+!define BS_CANNOT_WRITE "${PRODUCTNAME} could not be installed: a file in this folder could not be written. Check that the disk is not full and that you may change the files there, then run the setup again.$\n$\nAn earlier version, if there was one, is as it was.$\n$\n$INSTDIR"
 
 ; We don't actually use this value as default install path,
 ; it's just for nsis to append the product name folder in the directory selector
@@ -1075,9 +1085,15 @@ Section Install
     Call BSSetAsideFolder
   ${EndIf}
   !insertmacro BS_EACH_FILE BSSetAside
-  ${If} $BSFailed = 1                     ; something took a file just now
+  ${If} $BSFailed = 1                     ; a file could not be set aside: taken just now, or not ours to move
     Call BSGiveUp
-    SetErrorLevel ${BS_IN_USE_EXIT}
+    Call BSFindInUse
+    ${If} $BSInUse != ""
+      SetErrorLevel ${BS_IN_USE_EXIT}
+    ${Else}
+      MessageBox MB_OK|MB_ICONSTOP "${BS_CANNOT_WRITE}" /SD IDOK
+      SetErrorLevel 2
+    ${EndIf}
     Abort
   ${EndIf}
   StrCpy $BSRemoveNew 1                   ; from here on, a file without an old copy is a new one
@@ -1120,6 +1136,7 @@ Section Install
   ; babelscribe: every file is written, or the old version stays
   ${If} ${Errors}
     Call BSGiveUp
+    MessageBox MB_OK|MB_ICONSTOP "${BS_CANNOT_WRITE}" /SD IDOK
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -1339,10 +1356,16 @@ Section Uninstall
 
   ; babelscribe: running in place (`_?=`) the uninstaller cannot delete its own file. A hidden command does it a few
   ; seconds after it has ended, and removes the folder if that leaves it empty. It does nothing once a new install has
-  ; written the program there again. Not for a reinstall (/KEEPAPPS): the setup that asked cleans up itself.
+  ; written the program there again. Not for a reinstall (/KEEPAPPS): the setup that asked cleans up itself. Not for a
+  ; folder with a % in its path either: cmd would read it as the name of a variable, even between quotes, and act on
+  ; another path. The uninstaller's file is then left. ping (the pause) by its full path: cmd looks in its current
+  ; folder first.
   ${If} "$INSTDIR\uninstall.exe" == $EXEPATH
   ${AndIf} $KeepApps <> 1
-    ExecShell "open" "$SYSDIR\cmd.exe" '/d /c ping -n 4 127.0.0.1 >nul & if not exist "$INSTDIR\${MAINBINARYNAME}.exe" (del /f /q "$INSTDIR\uninstall.exe" & rmdir "$INSTDIR")' SW_HIDE
+    ${UnStrLoc} $0 "$INSTDIR$SYSDIR" "%" ">"
+    ${If} $0 == ""
+      ExecShell "open" "$SYSDIR\cmd.exe" '/d /s /c ""$SYSDIR\ping.exe" -n 4 127.0.0.1 >nul & if not exist "$INSTDIR\${MAINBINARYNAME}.exe" (del /f /q "$INSTDIR\uninstall.exe" & rmdir "$INSTDIR")"' SW_HIDE
+    ${EndIf}
   ${EndIf}
 
   ; Remove registry information for add/remove programs
