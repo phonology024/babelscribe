@@ -3,6 +3,8 @@ schema_version: 1
 
 context:
   version: "0.6.1"
+  # higher than conda-forge's oldest Python: its mcp package needs 3.11
+  python_min: "3.11"
 
 package:
   name: babelscribe
@@ -27,7 +29,6 @@ requirements:
     - pip
     - setuptools >=68
   run:
-    # the MCP server needs Python 3.10, conda-forge's oldest, so it is a plain requirement here
     - python >=${{ python_min }}
     - ffmpeg
     - imageio-ffmpeg >=0.5

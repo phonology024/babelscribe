@@ -4,8 +4,9 @@
 package on PyPI. **babelscribe is not on conda-forge**: this recipe has not been submitted.
 
 - Everything it needs at run time is already on conda-forge (`ffmpeg`, `imageio-ffmpeg`, `mcp`, `anyio`).
-- `python_min` is conda-forge's own setting for `noarch: python` recipes. It is not defined in the recipe; CI passes
-  3.10, which the MCP server needs in any case.
+- It needs **Python 3.11 or newer** (pip also installs on 3.9 and 3.10): the MCP server's package, `mcp`, asks for 3.11
+  on conda-forge. So the recipe sets `python_min` itself. CI passes conda-forge's usual value, 3.10, as conda-forge's
+  own build would, so a recipe that stopped overriding it would fail there.
 - `whisper-cli` is not packaged: as with pip, babelscribe downloads its own checked build on first use.
 
 `.github/workflows/conda.yml` builds the recipe with `rattler-build` on Linux, macOS and Windows, installs the package
