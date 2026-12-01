@@ -2,11 +2,13 @@
 
     python desktop/scripts/check_connect_uninstall.py prepare "<installed engine>"    # before the silent uninstall
     python desktop/scripts/check_connect_uninstall.py verify                          # after it
+    python desktop/scripts/check_connect_uninstall.py kept                            # instead, after an upgrade
 
 The runner is a throw-away machine, so this uses the runner's own user folders (the uninstaller runs as that user and
 looks there). `prepare` connects Cursor, Gemini CLI, Claude Desktop and Codex with the installed engine to settings that
 already hold another server and another setting. `verify` requires, once the uninstaller has run, that babelscribe is gone from
-all four, that the other server and setting are still there, and that a .bak copy was kept. Standard library only (Python 3.11+)."""
+all four, that the other server and setting are still there, and that a .bak copy was kept. `kept` is for an upgrade: all four
+must still list babelscribe, with the program still there to start. Standard library only (Python 3.11+)."""
 from __future__ import annotations
 
 import json
@@ -49,6 +51,27 @@ def prepare(engine: str) -> None:
         raise SystemExit("could not set up: " + "; ".join(FAILED))
 
 
+def kept() -> None:
+    import tomllib
+    entries = {}
+    for app, path in FILES.items():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entries[app] = data.get("mcpServers", {}).get("babelscribe")
+        check(data.get("mcpServers", {}).get("keep-me") == {"command": "keep", "args": ["x"]} and data.get("theme") == "dark",
+              f"{app}: the other server and setting are still there")
+    data = tomllib.loads(TOML.read_text(encoding="utf-8"))
+    entries["codex"] = data.get("mcp_servers", {}).get("babelscribe")
+    check(data.get("mcp_servers", {}).get("keep-me") == {"command": "keep"} and data.get("model") == "gpt-5",
+          "codex: the other server and setting are still there")
+    for app, entry in entries.items():
+        command = (entry or {}).get("command")
+        check(bool(command) and Path(command).is_file(),
+              f"{app}: still connected, to a program that is there ({command or 'no babelscribe entry'})")
+    if FAILED:
+        raise SystemExit(f"{len(FAILED)} check(s) failed:\n  " + "\n  ".join(FAILED))
+    print("every app is still connected")
+
+
 def verify() -> None:
     import tomllib
     for app, path in FILES.items():
@@ -68,4 +91,10 @@ def verify() -> None:
 
 
 if __name__ == "__main__":
-    prepare(sys.argv[2]) if sys.argv[1] == "prepare" else verify()
+    step = sys.argv[1]
+    if step == "prepare":
+        prepare(sys.argv[2])
+    elif step in ("verify", "kept"):
+        {"verify": verify, "kept": kept}[step]()
+    else:
+        raise SystemExit(f"unknown step {step!r}: prepare, verify or kept")

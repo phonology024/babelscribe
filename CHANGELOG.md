@@ -7,7 +7,19 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Added
+- winget manifests for the Windows desktop app in `packaging/winget`. `tools/release.py` keeps their version and
+  installer hash current.
+
 ### Fixed
+- Windows installer: updating while an AI app was running `babelscribe-mcp.exe` reported success and left the old file in
+  place. The installer and uninstaller now change nothing while a file is in use: they ask you to quit the AI app (Retry
+  or Cancel), or, run silently, end with exit code 32. The app is not closed for you. An update that fails part way puts
+  the old version back.
+- Windows installer: updating left files of the old version's libraries next to the new ones. The app's library and
+  licence folders are now replaced as a whole.
+- Windows installer: it now registers a silent uninstall command, which `winget uninstall` runs; without one winget
+  reported success while the uninstall window was still waiting.
 - The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says
   that translating sends the subtitle text to the model server on your computer.
 

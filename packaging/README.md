@@ -19,35 +19,47 @@ console scripts in `pyproject.toml`.
 
 Nothing in the repo needs to change for either route.
 
-## winget — why it could not be done from the PyPI package
+## winget — the desktop app
 
-The issue asks for `winget install babelscribe`. That is not expressible today, for a structural reason rather than a
-lack of effort.
+`winget/` holds the three manifests (schema 1.9, `phonology024.babelscribe`) for the Windows desktop app. They point at
+`babelscribe-setup.exe` on the GitHub release of the same version. It is the desktop app that winget installs; the Python
+package cannot be a winget package, because winget has no installer type that runs `pip install`.
 
-**winget's manifest has no script installer type.** The `InstallerType` enum is:
+| | |
+|---|---|
+| Installer | NSIS (Tauri's template, `desktop/src-tauri/installer/installer.nsi`); winget runs it with `/S` |
+| Scope | this user only (`%LOCALAPPDATA%\babelscribe`), no administrator |
+| Apps list entry | `HKCU\...\Uninstall\babelscribe`: name and publisher `babelscribe`; winget finds the app by it |
+| Upgrade | `UpgradeBehavior: install`: the new setup runs over the old one, nothing is uninstalled first. The app's `_internal` and `licenses` folders are replaced as a whole, so no file of the old version stays in them |
+| Files in use | nothing is changed while a program uses a file of the install, such as `babelscribe-mcp.exe` run by a connected AI app: silent exit code 32 (`ExpectedReturnCodes`: `packageInUse`), a Retry / Cancel box otherwise. The program is not ended. A copy that fails puts the old version back |
+| Uninstall | winget runs the installer's `QuietUninstallString`: silent, and the program is gone when it returns, with its exit code. The uninstaller's own file and the empty folder follow a few seconds later; in a folder with a `%` in its path that file is left |
+| Signing | none (see the README's note on SmartScreen) |
 
-```
-msix, msi, appx, exe, zip, inno, nullsoft, wix, burn, pwa, portable
-```
+The last three rows hold for installers built from this `installer.nsi`. The 0.6.1 installer writes no
+`QuietUninstallString` (`winget uninstall` reports success while its uninstall window is still waiting) and, run while
+`babelscribe-mcp.exe` is running, reports success and leaves the old one in place.
 
-Every one of those needs a *binary artifact* — an MSI, an EXE, or a zip of executables. babelscribe is a pure-Python
-package: the PyPI wheel is 27 KB of `.py` files with no executable in it, because `babelscribe.exe` only comes into
-being when pip generates console-script shims for the interpreter it is installed into.
+`winget upgrade --uninstall-previous` is not the default: it asks winget to uninstall and then install, and that is what
+happens. winget runs the same command as for `winget uninstall`, so the uninstaller takes babelscribe out of the AI apps
+it was connected to; connect them again in the app.
 
-Three ways this is normally handled, and why none fit here:
+`tools/release.py` keeps them current: the version bump rewrites the version and the two URLs, and `--after-pypi` writes
+the installer's sha256 from the release's `SHA256SUMS-desktop.txt` (RELEASING.md, step 7). Keep only the three manifests
+in `winget/`: winget reads every file in the folder it is given.
 
-1. **Ship a bundled EXE** (PyInstaller, Nuitka). This produces a ~40–80 MB single-file executable per architecture, has
-   to be rebuilt and signed on every release, and duplicates the `pip install` path. It is a new release pipeline, not
-   a manifest.
-2. **Point at an EXE someone else ships.** babelscribe has no standalone Windows binary — it downloads
-   `whisper-cli` at first run, but the Python CLI itself is the thing being installed.
-3. **Use an existing winget `zip` installer with the Python embeddable runtime** pre-baked. This means committing a
-   build artifact to the repo or to a release on every version bump.
+Check them with `winget validate --manifest packaging/winget`. Installing from local manifests needs an administrator to
+allow it (`winget settings --enable LocalManifestFiles`), so the install, upgrade and uninstall tests run on a
+throw-away GitHub runner, with `desktop/scripts/check_winget.ps1` (it refuses to run anywhere else):
+- `.github/workflows/winget.yml`, for pull requests that touch these manifests or `desktop/`: the released installer;
+- `desktop.yml`, for pull requests: the installer it has just built, after
+  `desktop/scripts/check_installer_in_use.ps1`.
 
-This was checked rather than assumed: a code search of `microsoft/winget-pkgs` for `pip install` and
-`files.pythonhosted.org` returns **zero** manifests, and known pip tools (`pipx`, `poetry`) are not present.
+winget marks the installer of a **local** manifest as downloaded from the internet, and on the runner Microsoft
+Defender SmartScreen then stopped this unsigned one ("Windows protected your PC"), so `winget install --manifest` waited
+for an answer; the test turns that check off on the runner. For a source winget trusts it marks the installer as trusted
+instead (winget's `DownloadFlow.cpp`, v1.11.510); that path cannot be tried before the package is in such a source.
 
-## Standalone build (no Python) — built by CI, which also unblocks winget
+## Standalone build (no Python) — built by CI
 
 `standalone/` holds the recipe for `babelscribe-<version>-windows-x64.zip`: `babelscribe.exe` and
 `babelscribe-mcp.exe` in one folder with Python and every library inside (PyInstaller, one-folder mode).
@@ -74,26 +86,6 @@ Not included, on purpose:
 - **The fine-tune converter**: it needs torch and transformers (about 2.5 GB). `--accurate` for Thai and Hindi, and
   `--text-model` with those fine-tunes, work without it (the files are downloaded ready to use). Only `--text-model
   vietnamese-toantam` stops with the usual "needs extras" message; use the pip install for it.
-
-**winget, once a release carries the zip.** winget can install a zip of portable executables, so the manifest
-becomes a few lines per release (`wingetcreate new <zip url>` writes it and opens the PR against
-`microsoft/winget-pkgs`):
-
-```yaml
-InstallerType: zip
-NestedInstallerType: portable
-NestedInstallerFiles:
-  - RelativeFilePath: babelscribe\babelscribe.exe
-    PortableCommandAlias: babelscribe
-  - RelativeFilePath: babelscribe\babelscribe-mcp.exe
-    PortableCommandAlias: babelscribe-mcp
-Installers:
-  - Architecture: x64
-    InstallerUrl: https://github.com/phonology024/babelscribe/releases/download/v<version>/babelscribe-<version>-windows-x64.zip
-    InstallerSha256: <from the .sha256 file next to the zip>
-```
-
-The Scoop manifest can then point at the same zip and drop its Python dependency.
 
 ## Testing note
 

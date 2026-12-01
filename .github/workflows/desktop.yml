@@ -124,6 +124,19 @@ jobs:
         shell: pwsh
         run: if (Test-Path "$env:LOCALAPPDATA/babelscribe") { desktop/scripts/check_install.ps1 -Step uninstall }
 
+      # Pull requests only: what the installer does when things are not simple, then the same build through winget.
+      - name: A file in use, a failed and a stopped install, quiet and clicked uninstall, a folder with a space
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        timeout-minutes: 20
+        run: desktop/scripts/check_installer_in_use.ps1 -Setup out/babelscribe-setup.exe -Shots out/shots/in-use
+
+      - name: This build's installer through winget (install, upgrade, uninstall, a file in use)
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        timeout-minutes: 30
+        run: desktop/scripts/check_winget.ps1 -Manifest packaging/winget -Setup out/babelscribe-setup.exe
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: babelscribe-setup
