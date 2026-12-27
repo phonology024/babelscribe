@@ -160,6 +160,33 @@ export function Options(props: {
         </Row>
 
         <Row
+          title="Label the speakers"
+          note="Speaker 1, Speaker 2, ... You can name them afterwards."
+          control={<Switch aria-label="Label the speakers" checked={opts.speakers !== null} onCheckedChange={(v) => setOpts({ ...opts, speakers: v ? 0 : null })} />}
+        >
+          {opts.speakers !== null && (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="w-[84px] text-[12.5px] text-muted-foreground" htmlFor="people">
+                  How many
+                </label>
+                <select id="people" className="select" value={opts.speakers} onChange={(e) => setOpts({ ...opts, speakers: Number(e.target.value) })}>
+                  <option value={0}>Find out</option>
+                  {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <option key={n} value={n}>
+                      {n} people
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Callout icon={<Info aria-hidden />}>
+                Choose the number if you know it: the labels get more reliable. The first time, it downloads about 65 MB.
+              </Callout>
+            </div>
+          )}
+        </Row>
+
+        <Row
           title="Translate the subtitles"
           note="With a model on this computer."
           control={<Switch aria-label="Translate the subtitles" checked={opts.translate} onCheckedChange={(v) => setOpts({ ...opts, translate: v, burnTranslated: v ? opts.burnTranslated : false })} />}
@@ -278,9 +305,9 @@ export function Options(props: {
               </label>
             ))}
           </div>
-          {(drawing || opts.translate) && (
+          {(drawing || opts.translate || opts.speakers !== null) && (
             <p className="text-[11.5px] text-muted-foreground">
-              A <span className="font-mono">.json</span> with word timings is kept too: burning and translating are made from it.
+              A <span className="font-mono">.json</span> with word timings is kept too: burning, translating and naming speakers are done from it.
             </p>
           )}
         </div>

@@ -8,6 +8,10 @@ section into the release's section.
 ## [Unreleased]
 
 ### Added
+- Speaker labels: `--speakers` (or `--speakers 2` when you know how many people speak) writes who spoke when, `Speaker 1:`,
+  `Speaker 2:` ..., in every format, on every system, with nothing extra to install (about 65 MB downloaded the first
+  time). `babelscribe convert talk.json --speaker-names "Anna,Ben"` puts names in. In MCP: `speakers`, `speaker_count` and
+  `speaker_names`; in the desktop app: *Label the speakers* and *Who is who* (#51).
 - winget manifests for the Windows desktop app in `packaging/winget`. `tools/release.py` keeps their version and
   installer hash current.
 

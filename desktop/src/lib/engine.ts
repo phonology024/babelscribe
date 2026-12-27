@@ -12,6 +12,7 @@ export interface Options {
   lang: string; // "auto" or a Whisper language code
   accurate: boolean;
   formats: Record<Format, boolean>;
+  speakers: number | null; // label who spoke when: null = no, 0 = yes and find out how many, else how many people
   prompt: string; // names and terms to spell correctly
   translate: boolean; // also write NAME.LANG.srt, translated by a local model
   target: string; // language code to translate into
@@ -26,6 +27,7 @@ export const DEFAULT_OPTIONS: Options = {
   lang: "auto",
   accurate: false,
   formats: { srt: true, vtt: false, txt: true },
+  speakers: null,
   prompt: "",
   translate: false,
   target: "en",
@@ -51,6 +53,7 @@ export function engineArgs(path: string, o: Options): string[] {
   if (o.lang !== "auto") args.push("-l", o.lang);
   if (o.accurate) args.push("--accurate");
   args.push("-f", chosenFormats(o).join(","));
+  if (o.speakers !== null) args.push("--speakers", ...(o.speakers ? [String(o.speakers)] : []));
   if (o.prompt.trim()) args.push("--prompt", o.prompt.trim());
   if (o.translate) {
     args.push("--translate-to", o.target);
@@ -63,6 +66,14 @@ export function engineArgs(path: string, o: Options): string[] {
   }
   args.push("--progress-json");
   return args;
+}
+
+/** The arguments that put names on the speakers of a finished run (in the order they first speak; "" keeps the label),
+ * in every subtitle file it wrote; null when it has no .json to do that from. A comma would end a name. */
+export function namesArgs(files: string[], o: Options, names: string[]): string[] | null {
+  const json = files.find((f) => f.toLowerCase().endsWith(".json"));
+  if (!json) return null;
+  return ["convert", json, "-f", chosenFormats(o).join(","), `--speaker-names=${names.map((n) => n.replace(/,/g, " ").trim()).join(",")}`];
 }
 
 /** Quoted for cmd.exe / PowerShell (Windows paths) ... */
@@ -86,7 +97,7 @@ export type EngineEvent =
   | { event: "log"; message: string }
   | { event: "progress"; stage: string; percent: number }
   | { event: "done"; files: string[]; lang?: string; segments?: number; seconds?: number; text?: string;
-      model?: string; device?: string; accurate_note?: string }
+      model?: string; device?: string; accurate_note?: string; speakers?: number; speakers_note?: string }
   | { event: "error"; message: string };
 
 /** One line of the engine's stdout -> an event, or null for anything that is not one. */

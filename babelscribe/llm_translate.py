@@ -314,7 +314,8 @@ def translate_file(
     done = []
     for s, t in zip(segs, texts):
         done.append({"start": s["start"], "end": s["end"], "text": t,
-                     "words": _timed_words(t, s["start"], s["end"], code)})
+                     "words": _timed_words(t, s["start"], s["end"], code),
+                     **({"speaker": s["speaker"]} if s.get("speaker") else {})})
     new_meta = {**meta, "lang": code, "translated_from": meta.get("lang") or "", "translated_by": used or ""}
     new_meta.pop("translate", None)
     base.parent.mkdir(parents=True, exist_ok=True)

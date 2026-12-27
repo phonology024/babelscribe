@@ -67,6 +67,22 @@ def cli_run(audio: Path, work: Path, bin: str | None, flavor: str | None) -> Non
     check("WEBVTT" in src.with_suffix(".vtt").read_text(encoding="utf-8"), "vtt has its header")
 
 
+def speakers_run(audio: Path, work: Path, flavor: str | None) -> None:
+    print("CLI: two people talking, with speaker labels (the real speaker program and its models)", flush=True)
+    src = work / "speakers" / "two.wav"
+    src.parent.mkdir(parents=True)
+    shutil.copy(audio, src)
+    cmd = [sys.executable, "-m", "babelscribe.cli", str(src), "-m", MODEL, "-l", "en", "-f", "txt", "--speakers"]
+    p = subprocess.run(cmd + (["--flavor", flavor] if flavor else []))
+    check(p.returncode == 0, f"exit code 0 (got {p.returncode})")
+    data = json.loads(src.with_suffix(".json").read_text(encoding="utf-8"))
+    check(data["meta"].get("speakers") == 2, f"found 2 speakers ({data['meta'].get('speakers')})")
+    who = [s["speaker"] for s in data["segments"]]
+    check(set(who) == {"Speaker 1", "Speaker 2"} and who[0] == "Speaker 1", "every segment has one, in order of appearance")
+    text = src.with_suffix(".txt").read_text(encoding="utf-8")
+    check(text.startswith("Speaker 1: ") and "\nSpeaker 2: " in text, "txt has a paragraph per turn")
+
+
 def payload(result) -> dict:
     """The tool's returned dict, whichever way this SDK version hands it over."""
     for attr in ("structured_content", "structuredContent"):
@@ -124,11 +140,14 @@ def main() -> None:
     ap.add_argument("--bin", help="a whisper-cli that was just built, instead of the prebuilt download")
     ap.add_argument("--flavor", help="prebuilt flavour to download (default: cpu; the Metal build on macOS)")
     ap.add_argument("--no-mcp", action="store_true", help="CLI only")
+    ap.add_argument("--two-speakers", metavar="WAV", help="also test --speakers, on this recording of two people")
     a = ap.parse_args()
     audio = Path(a.audio).resolve()
     flavor = a.flavor or (None if platform.system() == "Darwin" else "cpu")
     with tempfile.TemporaryDirectory() as d:
         cli_run(audio, Path(d), a.bin, flavor)
+        if a.two_speakers:
+            speakers_run(Path(a.two_speakers).resolve(), Path(d), flavor)
         if not a.no_mcp:
             import anyio
             anyio.run(mcp_run, audio, Path(d))

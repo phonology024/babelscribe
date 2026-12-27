@@ -286,7 +286,7 @@ def ass_document(segs: list[dict], meta: dict, style: str, width: int, height: i
     if style == "shorts":
         cues = short_cues(segs, min(look["chars"], SHORT_CHARS.get(script, look["chars"])), script=script)
     else:
-        cues = writers._subtitle_cues(segs, look["chars"])
+        cues = writers._subtitle_cues(writers.with_speakers(segs), look["chars"])
     lines = []
     for c in cues:
         if style == "plain":

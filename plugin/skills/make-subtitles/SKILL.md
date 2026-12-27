@@ -13,6 +13,10 @@ Use the babelscribe tools; everything runs on the user's own computer and GPU.
    - Set `accurate: true` when the user wants the fewest mistakes, for subtitles they will publish, or whenever the
      language is Thai or Hindi — it is several times slower, and with the Thai or Hindi fine-tune it makes far fewer
      errors in those two. If the result has `accurate_note`, the fine-tune could not be used: tell the user what it says.
+   - Set `speakers: true` for an interview, meeting, podcast or anything where who said it matters, and `speaker_count` when
+     the user said how many people there are. Afterwards, put names in with `convert_subtitles` and `speaker_names` (in the
+     order they first speak), but only names the user gave or that are said in the recording. The labels can be wrong
+     where people talk at once.
    - `formats` defaults to `srt,txt,json`; add `vtt` for web players. The `json` holds the word timings: to fix names or re-wrap later, edit its text and call `convert_subtitles` instead of transcribing again.
 3. **Tell the user what to expect** before a long run: the first use downloads the speech model (~1.6 GB), and the
    first accurate run in Thai or Hindi also that language's fine-tune (~1.7 GB), so it can take a while; after that, about 20x real time on a modern GPU (a 10-minute video in ~30 s), slower with `accurate`.

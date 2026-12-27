@@ -111,7 +111,7 @@ describe("Result", () => {
   const cue = (text: string) => ({ start: 0, end: 1, text });
   const render = (translated: ReturnType<typeof cue>[] | null) =>
     renderToStaticMarkup(
-      <Result result={result} detected cues={[cue("hello")]} translated={translated} targetName="Thai" onNew={noop} onOpen={noop} onShow={noop} />,
+      <Result result={result} detected cues={[cue("hello")]} translated={translated} targetName="Thai" onNew={noop} onOpen={noop} onShow={noop} onNames={null} />,
     );
 
   it("has a tab for the translated lines only when the run translated", () => {
@@ -125,11 +125,18 @@ describe("Result", () => {
     const line = "the Thai fine-tune could not be downloaded";
     expect(render(null)).not.toContain('role="note"');
     const html = renderToStaticMarkup(<Result result={{ ...result, accurate_note: line }} detected cues={[]} translated={null}
-      targetName="Thai" onNew={noop} onOpen={noop} onShow={noop} />);
+      targetName="Thai" onNew={noop} onOpen={noop} onShow={noop} onNames={null} />);
     expect(html).toContain(line);
   });
   it("lists every file written, the translated one and the video included", () => {
     const html = render([cue("x")]);
     for (const f of ["talk.srt", "talk.th.srt", "talk.th.subbed.mp4"]) expect(html).toContain(f);
+  });
+  it("asks who is who only when the run found speakers", () => {
+    expect(render(null)).not.toContain("Who is who");
+    const html = renderToStaticMarkup(<Result result={{ ...result, speakers: 2 }} detected cues={[]} translated={null}
+      targetName="Thai" onNew={noop} onOpen={noop} onShow={noop} onNames={async () => true} />);
+    for (const t of ["Who is who", "2 speakers", "Speaker 1", "Speaker 2", "Put the names in"]) expect(html).toContain(t);
+    expect(html).not.toContain("Speaker 3");
   });
 });

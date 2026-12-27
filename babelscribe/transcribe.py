@@ -48,15 +48,15 @@ def prompt_args(prompt: str | None) -> list[str]:
 
 
 def run_cli(cmd: list[str], verbose: bool = False, on_line: Callable[[str], None] | None = None,
-            tick: Callable[[], None] | None = None) -> None:
-    """Run whisper-cli and raise RuntimeError with the end of its output when it fails.
+            tick: Callable[[], None] | None = None, name: str = "whisper-cli") -> None:
+    """Run whisper-cli (or the program called `name`) and raise RuntimeError with the end of its output when it fails.
 
     With on_line (called for every line it prints) or tick (called twice a second while it runs) the output is
     read as it comes, which is what progress reporting needs; without them it is one plain subprocess.run."""
     if on_line is None and tick is None:
         p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=not verbose, text=True, errors="replace")
         if p.returncode:
-            raise RuntimeError(f"whisper-cli failed ({p.returncode}):\n{(p.stderr or '')[-2000:]}")
+            raise RuntimeError(f"{name} failed ({p.returncode}):\n{(p.stderr or '')[-2000:]}")
         return
     tail: collections.deque = collections.deque(maxlen=80)
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -87,7 +87,7 @@ def run_cli(cmd: list[str], verbose: bool = False, on_line: Callable[[str], None
     if tick:
         tick()
     if code:
-        raise RuntimeError(f"whisper-cli failed ({code}):\n{''.join(tail)[-2000:]}")
+        raise RuntimeError(f"{name} failed ({code}):\n{''.join(tail)[-2000:]}")
 
 
 def run(binary: Path, model: Path, media: Path, lang: str = "auto", device: int = 0, beam: int | None = None,

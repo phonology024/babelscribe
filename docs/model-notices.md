@@ -40,6 +40,11 @@ is `SHA256SUMS.txt` on the release.
 
 ## Other models
 
+- Speaker labels (`--speakers`) use two models and a program, downloaded unmodified from the
+  [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) releases and checked against a pinned SHA-256: the segmentation
+  model `pyannote-segmentation-3-0` by [pyannote](https://github.com/pyannote/pyannote-audio) (MIT, © 2022 CNRS), the
+  voice-print model CAM++ by [3D-Speaker](https://github.com/modelscope/3D-Speaker) (Apache-2.0), and sherpa-onnx itself
+  (Apache-2.0) with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
 - The general Whisper models (`turbo`, `large-v3` and the smaller ones) are OpenAI's Whisper (MIT), downloaded from
   [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) on Hugging Face.
 - The Vietnamese fine-tune, [toantam1290/whisper-large-v3-vietnamese](https://huggingface.co/toantam1290/whisper-large-v3-vietnamese)

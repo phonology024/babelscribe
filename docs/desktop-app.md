@@ -11,7 +11,8 @@ macOS asks you to confirm the first start (see below).
 1. **Choose a file**: drop a video or audio file on the window, or pick one. Recent files are listed.
 2. **Options**: spoken language (or auto detect), accurate mode (for Thai and Hindi it uses that language's
    [fine-tune](model-notices.md), downloaded the first time, 1.7 GB; under the switch the app says what is still to be
-   downloaded), **translate the subtitles** into another language with a
+   downloaded), **label the speakers** (*Speaker 1*, *Speaker 2*, ...; choose how many there are if you know),
+   **translate the subtitles** into another language with a
    model on this computer (Ollama, LM Studio, llama-server or colibri, found on their usual ports; *Check again* looks once
    more), **burn the subtitles into the video** in the *Plain*, *Karaoke* or *Shorts* look (the small pictures use the
    colours the engine really draws; an audio file has no picture, so the switch is off for it), which files to write
@@ -21,7 +22,8 @@ macOS asks you to confirm the first start (see below).
 3. **Working**: the real progress, step by step (transcribe, translate, burn), with an estimate of the time left.
    *Cancel* stops the run and every process it started (whisper-cli, ffmpeg).
 4. **Result**: the subtitle lines (with a tab for the translation), the files written next to the input (the translated
-   `.srt` and the video with captions included), *Open* and *Show in folder*.
+   `.srt` and the video with captions included), *Open* and *Show in folder*. After a run with speaker labels, *Who is
+   who* puts real names in their place.
 5. **Connect to an AI app** (button at the top and in the sidebar): puts babelscribe into Claude Desktop, Claude Code,
    Codex CLI, Cursor, Gemini CLI or OpenCode, so that you can ask them for subtitles in plain words. See below.
 

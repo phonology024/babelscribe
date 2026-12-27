@@ -1,5 +1,5 @@
 # Privacy Policy
-babelscribe runs entirely on your own computer. Last updated 2026-11-29.
+babelscribe runs entirely on your own computer. Last updated 2026-12-27.
 
 - **Data collection:** none. babelscribe has no telemetry, analytics, accounts or crash reporting, and never uploads your
   audio, video, transcripts or file names anywhere.
@@ -13,7 +13,8 @@ babelscribe runs entirely on your own computer. Last updated 2026-11-29.
 - **Network access (downloads only):** on first use it downloads the `whisper-cli` program from this project's GitHub
   releases, general speech models from Hugging Face (`huggingface.co/ggerganov/whisper.cpp`), for `--accurate` Thai/Hindi
   (and `--text-model` with one of those fine-tunes) a ready-made file from this project's GitHub releases
-  ([model credits and licences](model-notices.md)), and Python packages from PyPI when installed with pip/uv. Only converting the
+  ([model credits and licences](model-notices.md)), for speaker labels (`--speakers`)
+  a program and two models from the `k2-fsa/sherpa-onnx` GitHub releases, and Python packages from PyPI when installed with pip/uv. Only converting the
   Vietnamese fine-tune also downloads from that model's Hugging Face repository, the converter script from
   `ggml-org/whisper.cpp` and one data file from `openai/whisper` on GitHub. These are plain downloads;
   no personal data is sent. GitHub, Hugging Face and PyPI see a normal download request (IP address, user agent) under

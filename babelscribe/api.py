@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import __version__, backend, hybrid, models, ram, transcribe, writers
+from . import __version__, backend, hybrid, models, ram, speakers as speaker_labels, transcribe, writers
 
 
 MEDIA = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma"}
@@ -88,7 +88,7 @@ def transcribe_many(
                 continue
             results.append({"path": str(src), "ok": True, "skipped": False, "files": r["files"],
                             "language": r["lang"], "segments": r["segments"], "seconds": r["seconds"],
-                            **({"accurate_note": r["accurate_note"]} if "accurate_note" in r else {})})
+                            **{k: r[k] for k in ("accurate_note", "speakers", "speakers_note") if k in r}})
     failed = sum(not r["ok"] for r in results)
     skipped = sum(bool(r.get("skipped")) for r in results)
     return {"total": len(media), "succeeded": len(results) - failed - skipped, "skipped": skipped,
@@ -210,6 +210,15 @@ def _memory(model: str, text_model: str | None, accurate: bool, translate: bool,
     return str(model), (info, probe)
 
 
+def speaker_count(speakers: bool | int) -> int | None:
+    """How many people speak, from the `speakers` argument; None = find out."""
+    if speakers is True or not speakers:
+        return None
+    if not isinstance(speakers, int) or not 1 <= speakers <= 20:
+        raise ValueError(f"speakers must be true, or the number of people who speak (1 to 20), not {speakers!r}")
+    return speakers
+
+
 def transcribe_file(
     src: str | Path,
     lang: str = "auto",
@@ -227,8 +236,13 @@ def transcribe_file(
     prompt: str | None = None,
     translate: bool = False,
     progress: Callable[[float], None] | None = None,
+    speakers: bool | int = False,
 ) -> dict:
     """Transcribe one audio/video file. Returns a summary dict (files written, language, device, segments, text).
+
+    speakers: True labels who spoke when ("Speaker 1", "Speaker 2", ...); a number says how many people speak, which
+    is more reliable than letting it find out. If the labels fail, the transcript is written without them and
+    speakers_note says why.
 
     progress, when given, is called with how far the file is, 0 to 100 (never going back), from whisper-cli's
     own progress output. With a text model the timing pass is the first 40 and the text pass the rest."""
@@ -239,6 +253,7 @@ def transcribe_file(
     # Before any download or inference: -o into a folder that does not exist used to fail at the very end with a
     # bare "[Errno 2] ... .srt", throwing away a transcription that may have taken minutes.
     base.parent.mkdir(parents=True, exist_ok=True)
+    count = speaker_count(speakers)
     if translate:
         if text_model:
             raise ValueError("translate cannot be combined with a text model (fine-tunes write the source language)")
@@ -281,6 +296,8 @@ def transcribe_file(
             if missing:
                 accurate_note = models.accurate_fallback(lang, models.resolve(model)[0], missing)
                 log(accurate_note)
+    if speakers:                                        # a download that fails must not cost a finished transcription
+        speaker_labels.ensure()
     t0 = time.time()
     log(f"transcribing with {model} on {gpu['backend']} {gpu['name']} ...")
     more: dict = {}   # only passed when asked for, so callers and stand-ins that predate progress keep working
@@ -293,7 +310,8 @@ def transcribe_file(
                 reached[0] = now
                 progress(now)
         return report
-    first = 40.0 if text_model else 100.0
+    said = 100.0 if not speakers else 75.0             # what the speech takes of the 100; the speakers get the rest
+    first = 0.4 * said if text_model else said
     if progress:
         more["progress"] = span(0.0, first)
     segs = transcribe.run(binary, timing, src, lang, dev, beam=beam, verbose=verbose, prompt=prompt,
@@ -305,10 +323,21 @@ def transcribe_file(
         _, ft = models.resolve(text_model)
         log(f"text pass with {text_model} ...")
         if progress:
-            more["progress"] = span(first, 100.0)
+            more["progress"] = span(first, said)
         segs = hybrid.run(binary, tm, src, segs, ft["lang"] if ft else lang, dev, (ft or {}).get("beam"), verbose,
                           prompt=prompt, **more)
         meta["text_model"] = text_model
+    speakers_note = None
+    if speakers:
+        log("finding the speakers ...")
+        try:
+            segs, n = speaker_labels.label(segs, speaker_labels.turns(
+                src, count, progress=span(said, 100.0) if progress else None))
+            meta["speakers"] = n
+            log(f"speakers: {n}")
+        except (RuntimeError, OSError, subprocess.CalledProcessError) as e:
+            speakers_note = f"the transcript has no speaker labels: {e}"
+            log(speakers_note)
     files = writers.write(
         segs,
         base,
@@ -321,5 +350,6 @@ def transcribe_file(
     took = time.time() - t0
     log(f"{len(segs)} segments in {took:.1f}s -> " + ", ".join(str(f) for f in files))
     return {**meta, "files": [str(f) for f in files], "segments": len(segs), "seconds": round(took, 1),
-            "text": "\n".join(s["text"].strip() for s in segs),
-            **({"accurate_note": accurate_note} if accurate_note else {})}
+            "text": writers.transcript(segs),
+            **({"accurate_note": accurate_note} if accurate_note else {}),
+            **({"speakers_note": speakers_note} if speakers_note else {})}

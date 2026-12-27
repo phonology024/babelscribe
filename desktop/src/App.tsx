@@ -7,7 +7,7 @@ import { Logo } from "./components/logo";
 import { useToast } from "./components/toast";
 import { backend, inApp } from "./lib/backend";
 import { engineCall, parseLlms, stateLabel, whenIdle, type AppRow, type Llm } from "./lib/ai";
-import { chosenFormats, DEFAULT_OPTIONS, engineArgs, exited, newRun, parseFit, stagesFor, step as stepRun, type Fit, type Options as Opts, type Run } from "./lib/engine";
+import { chosenFormats, DEFAULT_OPTIONS, engineArgs, exited, namesArgs, newRun, parseFit, stagesFor, step as stepRun, type Fit, type Options as Opts, type Run } from "./lib/engine";
 import { addRecent, loadRecent, saveRecent, type Recent } from "./lib/recent";
 import { parseFile, parseText, subtitleSource, translatedSource, type Cue } from "./lib/subtitles";
 import { applyTheme, savedTheme, saveTheme, systemDark, themeFromUrl, type Theme } from "./lib/theme";
@@ -226,6 +226,25 @@ export default function App() {
     toast("Stopped", "No half-made subtitles were kept, and your file was not changed. A model download continues next time.", "warn");
   }, [go, toast]);
 
+  const nameSpeakers = async (names: string[]): Promise<boolean> => {
+    const args = run?.result && namesArgs(run.result.files, ranWith, names);
+    if (!args) return false;
+    const b = await backend();
+    const r = await engineCall(b, args);
+    if (r.code !== 0) {
+      toast("The names could not be put in", "The files are as they were. Is one of them open in another program?", "warn");
+      return false;
+    }
+    const source = subtitleSource(run.result!.files, ranWith.translate ? ranWith.target : undefined);
+    try {
+      if (source) setCues(parseFile(source, await b.readText(source)));
+    } catch {
+      /* the files are written; only the list on screen keeps the old labels */
+    }
+    toast("Names put in", "In every subtitle file of this run.", "ok");
+    return true;
+  };
+
   const openPath = async (path: string) => {
     try {
       await (await backend()).openPath(path);
@@ -407,6 +426,7 @@ export default function App() {
                 }}
                 onOpen={openPath}
                 onShow={showInFolder}
+                onNames={run.result.speakers && namesArgs(run.result.files, ranWith, []) ? nameSpeakers : null}
               />
             )}
           </section>
