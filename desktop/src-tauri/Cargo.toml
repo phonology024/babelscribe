@@ -1,6 +1,6 @@
 [package]
 name = "babelscribe-desktop"
-version = "0.6.1"
+version = "0.6.2"
 description = "babelscribe desktop app: subtitles from a video or audio file, on this computer"
 license = "MIT"
 edition = "2021"

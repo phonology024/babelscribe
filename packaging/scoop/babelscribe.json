@@ -1,5 +1,5 @@
 {
-    "version": "0.6.1",
+    "version": "0.6.2",
     "description": "Transcribe audio and video into subtitles on any GPU (Vulkan/CUDA/Metal) or CPU, in 99 languages",
     "homepage": "https://github.com/phonology024/babelscribe",
     "license": "MIT",
@@ -9,7 +9,7 @@
         "babelscribe --help    for languages, formats and accurate mode."
     ],
     "depends": "python",
-    "url": "https://files.pythonhosted.org/packages/66/c9/2c795aedf675c2d9e3f3eca90346e4a136c69ff4e31887992833f12a80ce/babelscribe-0.6.1-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/66/c9/2c795aedf675c2d9e3f3eca90346e4a136c69ff4e31887992833f12a80ce/babelscribe-0.6.2-py3-none-any.whl",
     "hash": "735c07643a7af141de88c12adce00416caed05b7c996ec752c9907ee9f7a3da8",
     "installer": {
         "script": [

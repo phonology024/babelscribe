@@ -7,6 +7,8 @@ section into the release's section.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
 ### Added
 - Speaker labels: `--speakers` (or `--speakers 2` when you know how many people speak) writes who spoke when, `Speaker 1:`,
   `Speaker 2:` ..., in every format, on every system, with nothing extra to install (about 65 MB downloaded the first
