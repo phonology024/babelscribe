@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import itertools
+import math
 import os
 import platform
 import re
@@ -38,7 +39,10 @@ SEGMENTATION = {"file": "pyannote-segmentation-3-0.onnx",
 EMBEDDING = {"file": "3dspeaker-campplus-zh-en.onnx",
              "url": f"{SHERPA}/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx", "licence": "Apache-2.0",
              "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"}
-THRESHOLD = 0.65     # how different two voices must be to count as two people: lower finds more speakers
+# How different two voices must be to count as two people. The more someone says, the more their own voice varies: with
+# 0.65 for everything, a 39 minute meeting of four became twelve people. So: 0.65 up to 5 minutes, 0.1 more each time
+# the length doubles, 1.0 at most.
+THRESHOLD, THRESHOLD_STEP, THRESHOLD_MAX = 0.65, 0.1, 1.0
 WINDOW_SHIFT = 0.25  # of the 10 s window (sherpa-onnx: 0.1); about twice as fast, no less accurate in our test
 THREADS = 4
 MIN_TURN = 0.5       # seconds; a shorter piece of a sentence with another speaker is timing noise
@@ -151,6 +155,10 @@ def _within_reach(model: Path, folder: str) -> str:
     return model.name
 
 
+def threshold_for(seconds: float) -> float:
+    return round(min(THRESHOLD_MAX, THRESHOLD + THRESHOLD_STEP * math.log2(max(1.0, seconds / 300))), 3)
+
+
 def turns(media: str | Path, count: int | None = None, threshold: float | None = None,
           progress: Callable[[float], None] | None = None) -> list[tuple[float, float, int]]:
     """[(start, end, speaker number)] in time order. count: how many people speak, when it is known."""
@@ -163,7 +171,7 @@ def turns(media: str | Path, count: int | None = None, threshold: float | None =
         cmd = [str(exe), f"--segmentation.pyannote-model={segmentation}", f"--segmentation.num-threads={threads}",
                f"--segmentation.pyannote-window-shift-ratio={WINDOW_SHIFT}",
                f"--embedding.model={embedding}", f"--embedding.num-threads={threads}",
-               f"--clustering.num-clusters={count}" if count else f"--clustering.cluster-threshold={threshold or THRESHOLD}",
+               f"--clustering.num-clusters={count}" if count else f"--clustering.cluster-threshold={threshold or threshold_for(wav.stat().st_size / 32000)}",
                wav.name]
         found: list[tuple[float, float, int]] = []
 

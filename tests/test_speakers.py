@@ -196,6 +196,10 @@ def test_a_user_name_in_thai_does_not_reach_the_speaker_program(monkeypatch, tmp
     assert speakers.turns("x.mp3") == [(0.031, 6.629, 0)]
 
 
+def test_a_longer_recording_needs_voices_to_differ_more():
+    assert [speakers.threshold_for(60 * m) for m in (0, 3, 5, 10, 20, 40, 600)] == [0.65, 0.65, 0.65, 0.75, 0.85, 0.95, 1.0]
+
+
 def test_a_segment_without_word_timings_goes_to_who_speaks_most_of_it():
     turns = [(0, 3, 7), (3, 4.4, 8), (4.4, 6, 7)]
     out, n = speakers.label([{"start": 0, "end": 6, "text": "a", "words": []}, {"start": 3.2, "end": 5, "text": "b"}], turns)
@@ -204,7 +208,7 @@ def test_a_segment_without_word_timings_goes_to_who_speaks_most_of_it():
 
 def test_what_the_program_prints_is_read(monkeypatch, tmp_path):
     monkeypatch.setattr(speakers, "ensure", lambda: (Path("prog"), Path("seg.onnx"), Path("emb.onnx")))
-    monkeypatch.setattr(transcribe, "to_wav16k", lambda *a, **k: None)
+    monkeypatch.setattr(transcribe, "to_wav16k", lambda src, dst: dst.write_bytes(b"\0" * 32000 * 600))
     ran, pct = [], []
 
     def run_cli(cmd, on_line=None, name="", cwd=None):
@@ -214,7 +218,7 @@ def test_what_the_program_prints_is_read(monkeypatch, tmp_path):
             on_line(line + "\n")
     monkeypatch.setattr(transcribe, "run_cli", run_cli)
     assert speakers.turns("x.mp3", progress=pct.append) == [(0.031, 6.629, 0), (6.629, 22.205, 1)] and pct == [40.5, 100.0]
-    assert f"--clustering.cluster-threshold={speakers.THRESHOLD}" in ran[0]
+    assert f"--clustering.cluster-threshold=0.75" in ran[0]          # ten minutes long
     speakers.turns("x.mp3", count=2)
     assert "--clustering.num-clusters=2" in ran[1] and not any("threshold" in c for c in ran[1])
 
