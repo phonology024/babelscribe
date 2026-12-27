@@ -36,7 +36,9 @@ they hash do not exist until steps 4 and 6. Nobody installs from them before ste
 ## 2. Release PR
 
 `pytest` must pass: the tests compare every pinned version with `babelscribe.__version__`, and
-`tests/test_release_tool.py` fails if a file pins the version and the tool does not know it. Merge.
+`tests/test_release_tool.py` fails if a file pins the version and the tool does not know it. The `homebrew` and `winget`
+checks are red in this PR: they download the new version, which is not published before steps 4 and 6. Every other check
+must be green. Merge.
 
 ## 3. Tag
 
