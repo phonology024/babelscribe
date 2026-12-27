@@ -35,7 +35,10 @@ def to_wav16k(src: Path, dst: Path, start: float | None = None, end: float | Non
     if tail_silence:   # whisper tends to drop the last words when audio stops abruptly
         cmd += ["-af", f"apad=pad_dur={tail_silence}"]
     cmd += ["-c:a", "pcm_s16le", str(dst)]
-    subprocess.run(cmd, check=True, stdout=sys.stderr)   # never stdout: it is the MCP channel
+    # stdin: never ours. In the desktop app it is a pipe that lifecycle.start() is reading from; on Windows a second read
+    # of the same pipe (ffmpeg looks there for key presses) waits for the first one, for ever (#98).
+    # stdout: never ours either, it is the MCP channel
+    subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True, stdout=sys.stderr)
 
 
 def prompt_args(prompt: str | None) -> list[str]:
@@ -51,12 +54,13 @@ def run_cli(cmd: list[str], verbose: bool = False, on_line: Callable[[str], None
     With on_line (called for every line it prints) or tick (called twice a second while it runs) the output is
     read as it comes, which is what progress reporting needs; without them it is one plain subprocess.run."""
     if on_line is None and tick is None:
-        p = subprocess.run(cmd, capture_output=not verbose, text=True, errors="replace")
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=not verbose, text=True, errors="replace")
         if p.returncode:
             raise RuntimeError(f"whisper-cli failed ({p.returncode}):\n{(p.stderr or '')[-2000:]}")
         return
     tail: collections.deque = collections.deque(maxlen=80)
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         errors="replace")
     stop = threading.Event()
 
     def ticker():
@@ -131,6 +135,7 @@ def detected_language(binary: Path, model: Path, media: Path, device: int = 0) -
         wav = Path(d) / "in.wav"
         to_wav16k(media, wav, 0, 30)
         p = subprocess.run([str(binary), "-m", str(model), "-f", str(wav), "-l", "auto", "-dl", "-dev", str(device)],
+                           stdin=subprocess.DEVNULL,
                            capture_output=True, text=True, errors="replace")
     m = re.search(r"auto-detected language: (\w+)", p.stdout + p.stderr)
     return m.group(1) if m else "auto"

@@ -104,7 +104,7 @@ def _linux(read: Callable[[str], str | None] = _read) -> dict | None:
 
 def _macos() -> dict | None:
     def out(*cmd: str) -> str:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=5, check=True).stdout
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5, check=True).stdout
     return parse_vm_stat(out("vm_stat"), int(out("sysctl", "-n", "hw.memsize").strip()))
 
 
@@ -174,8 +174,8 @@ def media_minutes(path) -> float | None:
     """How long a recording is, from ffmpeg's own header line; None when that cannot be read (then nothing is added)."""
     try:
         from . import transcribe
-        out = subprocess.run([transcribe.ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True,
-                             errors="replace", timeout=15, check=False).stderr
+        out = subprocess.run([transcribe.ffmpeg(), "-hide_banner", "-i", str(path)], stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, errors="replace", timeout=15, check=False).stderr
         m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", out)
         return (int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))) / 60 if m else None
     except (Exception, SystemExit):

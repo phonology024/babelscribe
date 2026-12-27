@@ -231,7 +231,8 @@ def convert_finetune(name: str, ft: dict, out: Path, quantizer: Path | None) -> 
     # some fine-tunes ship bf16 weights, which the converter cannot export -> load them as float32
     script = work / "convert-h5-to-ggml.py"           # written again every time, from the checked file only
     script.write_bytes(original.read_bytes().replace(LOADS.encode(), LOADS.replace("\n", ".float()\n").encode()))
-    subprocess.run([sys.executable, str(script), hf, str(oa), str(work)], check=True, stdout=sys.stderr)
+    subprocess.run([sys.executable, str(script), hf, str(oa), str(work)], stdin=subprocess.DEVNULL,
+                   check=True, stdout=sys.stderr)
     f32 = work / "ggml-model.bin"
     if quantizer and quantizer.exists():
         if os.name != "nt":      # a cache unpacked by an older babelscribe has it without the executable bit
@@ -239,7 +240,8 @@ def convert_finetune(name: str, ft: dict, out: Path, quantizer: Path | None) -> 
                 quantizer.chmod(quantizer.stat().st_mode | 0o111)
         # not straight into `out`: a model that exists under that name is taken to be complete
         unfinished = out.with_name(out.name + ".part")
-        subprocess.run([str(quantizer), str(f32), str(unfinished), "q8_0"], check=True, stdout=sys.stderr)
+        subprocess.run([str(quantizer), str(f32), str(unfinished), "q8_0"], stdin=subprocess.DEVNULL,
+                       check=True, stdout=sys.stderr)
         unfinished.replace(out)
         f32.unlink()
     else:

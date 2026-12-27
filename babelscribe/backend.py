@@ -364,7 +364,8 @@ def _no_error_boxes():
 def devices(binary: Path) -> list[dict]:
     """Ask whisper.cpp which GPUs it can see (it prints them while loading a model)."""
     with _no_error_boxes():
-        out = subprocess.run([str(binary), "--help"], capture_output=True, text=True, errors="replace")
+        out = subprocess.run([str(binary), "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                             errors="replace")
     text = out.stdout + out.stderr
     found = []
     for m in re.finditer(r"ggml_(vulkan|cuda|metal): *(\d+) = ([^|\n]+)\|?([^\n]*)", text):
@@ -390,8 +391,8 @@ def probe_devices(binary: Path, model: Path) -> list[dict]:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 16000)
         # no -np: static builds route the GPU list through the same logger -np silences
         with _no_error_boxes():
-            out = subprocess.run([str(binary), "-m", str(model), "-f", str(wav)], capture_output=True, text=True,
-                                 errors="replace")
+            out = subprocess.run([str(binary), "-m", str(model), "-f", str(wav)], stdin=subprocess.DEVNULL,
+                                 capture_output=True, text=True, errors="replace")
     if platform.system() == "Windows" and out.returncode in DLL_NOT_FOUND:
         raise MissingLibrary(VULKAN_LOADER["Windows"] if vulkan_loader_missing() else UNNAMED_DLL)
     if out.returncode in (0xC000001D, -4, 132):   # Windows STATUS_ILLEGAL_INSTRUCTION / SIGILL

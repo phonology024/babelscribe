@@ -81,7 +81,8 @@ def installed_fonts() -> set[str] | None:
     fc = shutil.which("fc-list")
     if fc:
         try:
-            out = subprocess.run([fc, ":", "family"], capture_output=True, text=True, errors="replace", timeout=20).stdout
+            out = subprocess.run([fc, ":", "family"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                 errors="replace", timeout=20).stdout
         except (OSError, subprocess.SubprocessError):
             return None
         return {name.strip().lower() for line in out.splitlines() for name in line.split(",") if name.strip()} or None
@@ -116,8 +117,8 @@ def has_libass(ffmpeg: str) -> bool:
     """Can this ffmpeg draw subtitles (was it built with libass)?"""
     if ffmpeg not in _libass:
         try:
-            out = subprocess.run([ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True,
-                                 errors="replace", timeout=30).stdout
+            out = subprocess.run([ffmpeg, "-hide_banner", "-filters"], stdin=subprocess.DEVNULL,
+                                 capture_output=True, text=True, errors="replace", timeout=30).stdout
         except (OSError, subprocess.SubprocessError):
             out = ""
         _libass[ffmpeg] = bool(re.search(r"^\s*\S+\s+ass\s", out, re.MULTILINE))
@@ -338,7 +339,7 @@ def encoder_args(ffmpeg: str) -> list[str]:
     for name in order:
         try:
             ok = subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=size=640x360:rate=30:duration=0.2",
-                                 "-c:v", name, *_ENCODERS[name], "-f", "null", "-"],
+                                 "-c:v", name, *_ENCODERS[name], "-f", "null", "-"], stdin=subprocess.DEVNULL,
                                 capture_output=True, timeout=30).returncode == 0
         except (OSError, subprocess.SubprocessError):
             ok = False

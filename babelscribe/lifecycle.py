@@ -43,7 +43,8 @@ def start(fd: int = 0, on_close: Callable[[], None] | None = None) -> threading.
 def descendants(pid: int) -> list[int]:
     """The processes started by `pid`, and theirs ... (POSIX; `ps` lists pid and parent pid on Linux and macOS)."""
     try:
-        out = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], capture_output=True, text=True, timeout=10).stdout
+        out = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid="], stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return []
     children: dict[int, list[int]] = {}
@@ -64,8 +65,8 @@ def end_everything() -> None:
     try:
         if os.name == "nt":
             # the process and its whole tree (the same call the desktop app makes when the user presses Cancel)
-            subprocess.run(["taskkill", "/PID", str(os.getpid()), "/T", "/F"], capture_output=True,
-                           creationflags=NO_WINDOW, timeout=30)
+            subprocess.run(["taskkill", "/PID", str(os.getpid()), "/T", "/F"], stdin=subprocess.DEVNULL,
+                           capture_output=True, creationflags=NO_WINDOW, timeout=30)
         else:
             if os.getpgrp() == os.getpid():          # the desktop app starts us as the leader of our own group
                 os.killpg(os.getpid(), signal.SIGKILL)   # all of it, this process included

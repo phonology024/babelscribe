@@ -1,4 +1,5 @@
 """--exit-when-stdin-closes: babelscribe ends with the program that started it, and takes whisper-cli and ffmpeg along."""
+import ast
 import os
 import subprocess
 import sys
@@ -120,3 +121,55 @@ def test_ending_the_program_that_holds_stdin_ends_babelscribe_and_what_it_starte
         if alive(helper):
             os.kill(helper, 9)
         engine.stdout.close()
+
+
+WATCHED = """
+import subprocess, sys, time
+sys.path.insert(0, {root!r})
+from pathlib import Path
+from babelscribe import lifecycle, transcribe
+lifecycle.start()
+time.sleep(0.3)          # the watchdog is reading by now
+{work}
+print("done", flush=True)
+"""
+READS_ITS_INPUT = [sys.executable, "-c", "import sys; sys.stdin.read()"]
+
+
+# to_wav16k with a program that does read its input in ffmpeg's place: the real one looks at its input only now and then,
+# so whether it hangs depends on how long the file is and how fast the computer
+CONVERTS = f"""real = subprocess.run
+subprocess.run = lambda cmd, **kw: real({READS_ITS_INPUT!r}, **kw)
+transcribe.to_wav16k(Path("in.mp3"), Path("out.wav"))"""
+
+
+@pytest.mark.parametrize("work", [CONVERTS, f"transcribe.run_cli({READS_ITS_INPUT!r})",
+                                  f"transcribe.run_cli({READS_ITS_INPUT!r}, on_line=print)"],
+                         ids=["ffmpeg", "whisper-cli", "whisper-cli with progress"])
+def test_what_babelscribe_starts_does_not_wait_for_the_pipe_the_app_holds_open(tmp_path, work):
+    """#98: under the desktop app, ffmpeg hung for ever on a long file. The pipe stays open and empty here, as the app
+    keeps it."""
+    script = tmp_path / "engine.py"
+    script.write_text(WATCHED.format(root=str(ROOT), work=work), encoding="utf-8")
+    engine = subprocess.Popen([sys.executable, str(script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        engine.wait(20)          # not communicate(): that would close the pipe
+        assert "done" in engine.stdout.read()
+    except subprocess.TimeoutExpired:
+        pytest.fail("still waiting for the standard input it shares with the watchdog")
+    finally:
+        engine.stdin.close()     # ends the engine and what it started, when it hangs
+        engine.wait(15)
+        engine.stdout.close()
+
+
+def test_every_program_babelscribe_starts_is_given_its_own_stdin():
+    missing = []
+    for path in sorted((ROOT / "babelscribe").glob("*.py")):
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                    and isinstance(call.func.value, ast.Name) and call.func.value.id == "subprocess"
+                    and call.func.attr in ("run", "Popen", "call", "check_call", "check_output")
+                    and not any(k.arg == "stdin" for k in call.keywords)):
+                missing.append(f"{path.name}:{call.lineno}")
+    assert not missing, f"pass stdin=subprocess.DEVNULL (#98): {missing}"
