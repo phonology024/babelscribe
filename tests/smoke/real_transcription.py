@@ -73,7 +73,10 @@ def speakers_run(audio: Path, work: Path, flavor: str | None) -> None:
     src.parent.mkdir(parents=True)
     shutil.copy(audio, src)
     cmd = [sys.executable, "-m", "babelscribe.cli", str(src), "-m", MODEL, "-l", "en", "-f", "txt", "--speakers"]
-    p = subprocess.run(cmd + (["--flavor", flavor] if flavor else []))
+    odd = work / "\u0e2a\u0e21\u0e0a\u0e32\u0e22"          # a temporary folder under a user name in Thai
+    odd.mkdir()
+    env = {**os.environ, "TEMP": str(odd), "TMP": str(odd), "TMPDIR": str(odd)}
+    p = subprocess.run(cmd + (["--flavor", flavor] if flavor else []), env=env)
     check(p.returncode == 0, f"exit code 0 (got {p.returncode})")
     data = json.loads(src.with_suffix(".json").read_text(encoding="utf-8"))
     check(data["meta"].get("speakers") == 2, f"found 2 speakers ({data['meta'].get('speakers')})")

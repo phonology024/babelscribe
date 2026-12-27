@@ -1,7 +1,9 @@
 """--speakers: who spoke when. The speaker program is replaced by its output; tests/smoke and CI run the real one."""
 import io
 import json
+import os
 import tarfile
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -174,12 +176,38 @@ def test_the_command_line_keeps_a_json_to_put_names_in(engine, tmp_path):
     assert (tmp_path / "talk.txt").read_text(encoding="utf-8") == "Speaker 1: Hello\n\nBen: Hi\n"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has code pages")
+def test_a_user_name_in_thai_does_not_reach_the_speaker_program(monkeypatch, tmp_path):
+    """It opens files by the system's code page: a model under C:\\Users\\(a name in Thai) was 'Errors in config!'."""
+    home = tmp_path / "\u0e2a\u0e21\u0e0a\u0e32\u0e22"
+    home.mkdir()
+    files = [home / n for n in ("program.exe", "one.onnx", "two.onnx")]
+    for f in files:
+        f.write_bytes(b"x")
+    monkeypatch.setattr(speakers, "ensure", lambda: tuple(files))
+    monkeypatch.setattr(transcribe, "to_wav16k", lambda src, dst: dst.write_bytes(b""))
+    monkeypatch.setattr(tempfile, "tempdir", str(home))
+
+    def run_cli(cmd, on_line=None, name="", cwd=None):
+        given = [a.split("=")[-1] for a in cmd[1:] if a.endswith((".onnx", ".wav"))]
+        assert len(given) == 3 and all(a.isascii() and (Path(cwd) / a).is_file() for a in given), given
+        on_line("0.031 -- 6.629 speaker_00")
+    monkeypatch.setattr(transcribe, "run_cli", run_cli)
+    assert speakers.turns("x.mp3") == [(0.031, 6.629, 0)]
+
+
+def test_a_segment_without_word_timings_goes_to_who_speaks_most_of_it():
+    turns = [(0, 3, 7), (3, 4.4, 8), (4.4, 6, 7)]
+    out, n = speakers.label([{"start": 0, "end": 6, "text": "a", "words": []}, {"start": 3.2, "end": 5, "text": "b"}], turns)
+    assert ([s["speaker"] for s in out], n) == (["Speaker 1", "Speaker 2"], 2)
+
+
 def test_what_the_program_prints_is_read(monkeypatch, tmp_path):
     monkeypatch.setattr(speakers, "ensure", lambda: (Path("prog"), Path("seg.onnx"), Path("emb.onnx")))
     monkeypatch.setattr(transcribe, "to_wav16k", lambda *a, **k: None)
     ran, pct = [], []
 
-    def run_cli(cmd, on_line=None, name=""):
+    def run_cli(cmd, on_line=None, name="", cwd=None):
         ran.append(cmd)
         for line in ("OfflineSpeakerDiarizationConfig(...)", "Started", "progress 40.50%", "6.629 -- 22.205 speaker_01",
                      "0.031 -- 6.629 speaker_00", "progress 100.00%", "Duration : 60.000 s"):

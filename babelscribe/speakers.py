@@ -136,11 +136,24 @@ def ensure() -> tuple[Path, Path, Path]:
     return program(), _model(SEGMENTATION), _model(EMBEDDING)
 
 
+def _within_reach(model: Path, folder: str) -> str:
+    """The speaker program cannot open a path with letters outside the system's own code page on Windows (a user name in
+    Thai is enough). It runs inside `folder` and gets such a model there, under its plain file name."""
+    if os.name != "nt" or str(model).isascii():
+        return str(model)
+    try:
+        os.link(model, Path(folder) / model.name)
+    except OSError:                                       # another drive, or a file system without links
+        shutil.copyfile(model, Path(folder) / model.name)
+    return model.name
+
+
 def turns(media: str | Path, count: int | None = None, threshold: float | None = None,
           progress: Callable[[float], None] | None = None) -> list[tuple[float, float, int]]:
     """[(start, end, speaker number)] in time order. count: how many people speak, when it is known."""
-    exe, segmentation, embedding = ensure()
+    exe, segmentation, embedding = (p.resolve() for p in ensure())
     with tempfile.TemporaryDirectory() as d:
+        segmentation, embedding = _within_reach(segmentation, d), _within_reach(embedding, d)
         wav = Path(d) / "in.wav"
         transcribe.to_wav16k(Path(media), wav)
         threads = min(THREADS, os.cpu_count() or 1)
@@ -148,7 +161,7 @@ def turns(media: str | Path, count: int | None = None, threshold: float | None =
                f"--segmentation.pyannote-window-shift-ratio={WINDOW_SHIFT}",
                f"--embedding.model={embedding}", f"--embedding.num-threads={threads}",
                f"--clustering.num-clusters={count}" if count else f"--clustering.cluster-threshold={threshold or THRESHOLD}",
-               str(wav)]
+               wav.name]
         found: list[tuple[float, float, int]] = []
 
         def on_line(line: str) -> None:
@@ -157,7 +170,7 @@ def turns(media: str | Path, count: int | None = None, threshold: float | None =
                 found.append((float(turn[1]), float(turn[2]), int(turn[3])))
             elif progress and (pct := re.match(r"\s*progress ([\d.]+)%", line)):
                 progress(float(pct[1]))
-        transcribe.run_cli(cmd, on_line=on_line, name="the speaker program")
+        transcribe.run_cli(cmd, on_line=on_line, name="the speaker program", cwd=d)
     return sorted(found)
 
 
@@ -169,6 +182,15 @@ def _at(t: float, turns: list, before: int | None) -> int | None:
     return min(turns, key=lambda x: max(x[0] - t, t - x[1]))[2]
 
 
+def _most(start: float, end: float, turns: list, before: int | None) -> int | None:
+    """Who speaks the longest between start and end."""
+    said: dict[int, float] = {}
+    for a, b, k in turns:
+        said[k] = said.get(k, 0.0) + max(0.0, min(b, end) - max(a, start))
+    top = max(said, key=lambda k: said[k])
+    return top if said[top] > 0 else _at((start + end) / 2, turns, before)
+
+
 def label(segs: list[dict], turns: list[tuple[float, float, int]]) -> tuple[list[dict], int]:
     """The segments with a "speaker" each ("Speaker 1" is who speaks first), and how many speakers there are.
 
@@ -178,7 +200,11 @@ def label(segs: list[dict], turns: list[tuple[float, float, int]]) -> tuple[list
         return [dict(s) for s in segs], 0
     who, last = [], None                                  # [segment index, first word, last word + 1, speaker, seconds]
     for i, s in enumerate(segs):
-        words = s.get("words") or [[s["text"], s["start"], s["end"]]]
+        words = s.get("words")
+        if not words:                                     # accurate mode's Thai and Hindi: no word timings, so no cuts
+            last = _most(s["start"], s["end"], turns, last)
+            who.append([i, 0, 0, last])
+            continue
         runs: list[list] = []
         for j, (_, a, b) in enumerate(words):
             last = _at((a + b) / 2, turns, last)

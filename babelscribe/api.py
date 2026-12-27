@@ -350,6 +350,6 @@ def transcribe_file(
     took = time.time() - t0
     log(f"{len(segs)} segments in {took:.1f}s -> " + ", ".join(str(f) for f in files))
     return {**meta, "files": [str(f) for f in files], "segments": len(segs), "seconds": round(took, 1),
-            "text": writers.transcript(segs),
+            "text": writers.transcript([{**s, "text": s["text"].strip()} for s in segs]),
             **({"accurate_note": accurate_note} if accurate_note else {}),
             **({"speakers_note": speakers_note} if speakers_note else {})}
