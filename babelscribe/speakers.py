@@ -7,6 +7,7 @@ two models. The numbers behind the choices here are in docs/speaker-diarization.
 from __future__ import annotations
 
 import contextlib
+import itertools
 import os
 import platform
 import re
@@ -40,7 +41,9 @@ EMBEDDING = {"file": "3dspeaker-campplus-zh-en.onnx",
 THRESHOLD = 0.65     # how different two voices must be to count as two people: lower finds more speakers
 WINDOW_SHIFT = 0.25  # of the 10 s window (sherpa-onnx: 0.1); about twice as fast, no less accurate in our test
 THREADS = 4
-MIN_TURN = 0.5       # seconds; inside a segment, a shorter change of speaker is timing noise
+MIN_TURN = 0.5       # seconds; a shorter piece of a sentence with another speaker is timing noise
+SNAP_WORDS, SNAP_SECONDS = 4, 1.5   # how far a change of speaker may move to fall on the end of a sentence
+SENTENCE_END = re.compile(r"""[.?!…。？！।]["'”’)]*$""")
 
 
 def _system() -> tuple[str, str]:
@@ -194,50 +197,78 @@ def _most(start: float, end: float, turns: list, before: int | None) -> int | No
 def label(segs: list[dict], turns: list[tuple[float, float, int]]) -> tuple[list[dict], int]:
     """The segments with a "speaker" each ("Speaker 1" is who speaks first), and how many speakers there are.
 
-    A segment in which the speaker changes is cut there, by its word timings. Word timings are a few tenths of a
-    second off, so a word or two that would belong to someone else for less than MIN_TURN stays where it is."""
+    A segment in which the speaker changes is cut there, by its word timings. Those are a few tenths of a second off,
+    so a change moves to the end of a sentence when one is near (SNAP_WORDS, SNAP_SECONDS), and part of a sentence
+    shorter than MIN_TURN stays with its neighbour. Without punctuation (Thai), a segment's end counts as one."""
     if not turns or not segs:
         return [dict(s) for s in segs], 0
-    who, last = [], None                                  # [segment index, first word, last word + 1, speaker, seconds]
+    said, last = [], None                                 # every word: [segment index, text, start, end, speaker]
     for i, s in enumerate(segs):
-        words = s.get("words")
-        if not words:                                     # accurate mode's Thai and Hindi: no word timings, so no cuts
+        if s.get("words"):
+            for text, a, b in s["words"]:
+                last = _at((a + b) / 2, turns, last)
+                said.append((i, text, a, b, last))
+        else:                                             # accurate mode's Thai and Hindi: no word timings, so no cuts
             last = _most(s["start"], s["end"], turns, last)
-            who.append([i, 0, 0, last])
-            continue
-        runs: list[list] = []
-        for j, (_, a, b) in enumerate(words):
-            last = _at((a + b) / 2, turns, last)
-            if runs and runs[-1][3] == last:
-                runs[-1][2] = j + 1
-            else:
-                runs.append([i, j, j + 1, last])
-        length = lambda r: words[r[2] - 1][2] - words[r[1]][1]                       # noqa: E731
-        while len(runs) > 1:                              # the shortest scrap joins its longer neighbour
-            k = min(range(len(runs)), key=lambda x: length(runs[x]))
-            if length(runs[k]) >= MIN_TURN:
-                break
-            near = [x for x in (k - 1, k + 1) if 0 <= x < len(runs)]
-            into = runs[max(near, key=lambda x: length(runs[x]))]
-            into[1], into[2] = min(into[1], runs[k][1]), max(into[2], runs[k][2])
-            del runs[k]
-            for x in range(len(runs) - 1, 0, -1):         # its two neighbours may now be the same person
-                if runs[x][3] == runs[x - 1][3]:
-                    runs[x - 1][2] = runs[x][2]
-                    del runs[x]
-        who += runs
-        last = runs[-1][3]
+            said.append((i, s["text"], s["start"], s["end"], last))
+    ends = {0, len(said)} | {i + 1 for i, w in enumerate(said) if SENTENCE_END.search(w[1].strip())}
+    if len(ends) < 3:
+        ends |= {i for i in range(1, len(said)) if said[i][0] != said[i - 1][0]}
+
+    runs: list[list[int]] = []                            # [first word, last word + 1, speaker]
+    for i, w in enumerate(said):
+        if runs and runs[-1][2] == w[4]:
+            runs[-1][1] = i + 1
+        else:
+            runs.append([i, i + 1, w[4]])
+
+    def when(i: int) -> float:
+        return said[i][2] if i < len(said) else said[-1][3]
+    for before, after in zip(runs, runs[1:]):
+        at = after[0]
+        if at not in ends and segs[said[at][0]].get("words"):
+            near = [i for i in range(max(before[0], at - SNAP_WORDS), min(after[1], at + SNAP_WORDS) + 1)
+                    if i in ends and abs(when(i) - when(at)) <= SNAP_SECONDS]
+            if near:
+                before[1] = after[0] = min(near, key=lambda i: abs(when(i) - when(at)))
+    runs = _joined([r for r in runs if r[1] > r[0]])
+
+    def length(r: list[int]) -> float:
+        return said[r[1] - 1][3] - said[r[0]][2]
+    while len(runs) > 1:                                  # the shortest scrap joins its longer neighbour
+        scraps = [i for i, r in enumerate(runs) if length(r) < MIN_TURN and not (r[0] in ends and r[1] in ends)]
+        if not scraps:
+            break
+        k = min(scraps, key=lambda i: length(runs[i]))
+        into = runs[max((i for i in (k - 1, k + 1) if 0 <= i < len(runs)), key=lambda i: length(runs[i]))]
+        into[0], into[1] = min(into[0], runs[k][0]), max(into[1], runs[k][1])
+        del runs[k]
+        runs = _joined(runs)
+
     names: dict[int, str] = {}
     out = []
-    for i, a, b, k in who:
+    for first, end, k in runs:
         name = names.setdefault(k, f"Speaker {len(names) + 1}")
-        s, words = segs[i], segs[i].get("words") or []
-        if not words or (a == 0 and b == len(words)):
-            out.append({**s, "speaker": name})
-            continue
-        text = "".join(w[0] for w in words[a:b]).strip()
-        if text:
-            out.append({**s, "start": s["start"] if a == 0 else words[a][1],
-                        "end": s["end"] if b == len(words) else words[b - 1][2],
-                        "text": text, "words": words[a:b], "speaker": name})
+        for i, group in itertools.groupby(said[first:end], key=lambda w: w[0]):
+            s, words = segs[i], [list(w[1:4]) for w in group]
+            whole = s.get("words") or []
+            if len(words) >= len(whole):
+                out.append({**s, "speaker": name})
+                continue
+            text = "".join(w[0] for w in words).strip()
+            if text:
+                out.append({**s, "start": s["start"] if words[0] == list(whole[0]) else words[0][1],
+                            "end": s["end"] if words[-1] == list(whole[-1]) else words[-1][2],
+                            "text": text, "words": words, "speaker": name})
     return out, len(names)
+
+
+def _joined(runs: list[list[int]]) -> list[list[int]]:
+    """Runs next to each other by the same speaker, as one."""
+    out: list[list[int]] = []
+    for r in runs:
+        if out and out[-1][2] == r[2]:
+            out[-1][1] = r[1]
+        else:
+            out.append(r)
+    return out

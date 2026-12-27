@@ -263,3 +263,23 @@ def test_a_computer_without_a_ready_made_program_is_told(monkeypatch):
     monkeypatch.setattr(speakers, "_system", lambda: ("freebsd", "x64"))
     with pytest.raises(SystemExit, match="BABELSCRIBE_SPEAKERS_BIN"):
         speakers.program()
+
+
+def test_a_change_of_speaker_moves_to_the_end_of_the_sentence_when_it_is_near():
+    """Word times are a little off: the turn starts at 2.2 s, in the middle of "to judge."."""
+    segs = [seg(0, 4, " From", " outside", " to", " judge.", " Let", " me", " tell", " you.")]
+    turns = [(0, 1.4, 0), (1.4, 4, 1)]
+    assert said(speakers.label(segs, turns)[0]) == [("Speaker 1", "From outside to judge."), ("Speaker 2", "Let me tell you.")]
+    far = [seg(0, 12, " From", " outside", " to", " judge", " it", " all", " and", " then.", " Let", " me", " tell", " you.")]
+    assert said(speakers.label(far, [(0, 2.9, 0), (2.9, 12, 1)])[0])[0] == ("Speaker 1", "From outside to")
+
+
+def test_a_short_whole_sentence_keeps_its_speaker():
+    segs = [seg(0, 4, " Ready", " to", " go", " now?"), seg(4, 4.3, " Yes."), seg(4.3, 8, " Good", " then", " we", " start.")]
+    out, _ = speakers.label(segs, [(0, 4, 0), (4, 4.3, 1), (4.3, 8, 0)])
+    assert [s["speaker"] for s in out] == ["Speaker 1", "Speaker 2", "Speaker 1"]
+
+
+def test_without_punctuation_a_change_moves_to_the_end_of_a_segment():
+    segs = [seg(0, 2, "a", "b", "c", "d"), seg(2, 4, "e", "f", "g", "h")]
+    assert said(speakers.label(segs, [(0, 2.4, 0), (2.4, 4, 1)])[0]) == [("Speaker 1", "abcd"), ("Speaker 2", "efgh")]
