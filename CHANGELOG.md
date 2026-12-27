@@ -12,6 +12,9 @@ section into the release's section.
   installer hash current.
 
 ### Fixed
+- Windows desktop app: a long recording stopped for ever at "transcribing with ...", before whisper-cli started. ffmpeg
+  shared the app's standard input with the thread that waits for the app to close, and its read never returned. No
+  program babelscribe starts gets babelscribe's own standard input any more (#98, reported and diagnosed by @leochenliu).
 - Windows installer: updating while an AI app was running `babelscribe-mcp.exe` reported success and left the old file in
   place. The installer and uninstaller now change nothing while a file is in use: they ask you to quit the AI app (Retry
   or Cancel), or, run silently, end with exit code 32. The app is not closed for you. An update that fails part way puts

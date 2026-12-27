@@ -54,6 +54,7 @@ def collect_report() -> tuple[list[tuple[str, str]], str]:
         try:
             result = subprocess.run(
                 [ffmpeg, "-version"],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -81,6 +82,7 @@ def collect_report() -> tuple[list[tuple[str, str]], str]:
         with backend._no_error_boxes():
             result = subprocess.run(
                 [str(binary), "--help"],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 errors="replace",
