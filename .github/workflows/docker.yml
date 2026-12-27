@@ -33,6 +33,12 @@ jobs:
           cat media/jfk.srt
           grep -qi "country" media/jfk.srt
 
+      - name: Speaker labels work in it
+        run: |
+          curl -sSfL -o media/two.wav https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/1-two-speakers-en.wav
+          docker run --rm -v "$PWD/media:/media" -v models:/models babelscribe two.wav -m tiny -l en -f txt --speakers
+          grep "^Speaker 2: " media/two.txt
+
       - name: Push to GHCR
         if: startsWith(github.ref, 'refs/tags/v')
         env:

@@ -37,6 +37,8 @@ ENV BABELSCRIBE_HOME=/opt/babelscribe \
 
 # Bake whisper-cli in, and fail the build rather than the first run if this platform has no prebuilt binary.
 RUN python -c "from babelscribe import backend; backend.find_binary(flavor='${BABELSCRIBE_FLAVOR}')"
+# The speaker program too (--speakers): with `docker run --rm` it would be downloaded again every time.
+RUN python -c "from babelscribe import speakers; speakers.program()"
 
 VOLUME ["/models"]
 WORKDIR /media

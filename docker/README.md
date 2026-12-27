@@ -53,7 +53,7 @@ docker run --rm -it -v "$PWD:/media" -v babelscribe-models:/models --entrypoint 
 | `/models` | the speech models (1.6 GB for turbo) | otherwise every `--rm` run downloads them again |
 | `/media` | your files | this is where output is written; the working directory |
 
-`whisper-cli` itself is baked into the image, not the volume.
+`whisper-cli` itself is baked into the image, not the volume; so is the program for `--speakers`.
 
 ## GPU
 
