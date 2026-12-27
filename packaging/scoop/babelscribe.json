@@ -9,8 +9,8 @@
         "babelscribe --help    for languages, formats and accurate mode."
     ],
     "depends": "python",
-    "url": "https://files.pythonhosted.org/packages/66/c9/2c795aedf675c2d9e3f3eca90346e4a136c69ff4e31887992833f12a80ce/babelscribe-0.6.2-py3-none-any.whl",
-    "hash": "735c07643a7af141de88c12adce00416caed05b7c996ec752c9907ee9f7a3da8",
+    "url": "https://files.pythonhosted.org/packages/ef/ad/16affaf9aa1b6fdf45e97108822f057dadd062d08da6ef9153fb231cf7a3/babelscribe-0.6.2-py3-none-any.whl",
+    "hash": "e83364002f8fd57202726feb74bfc8d7325aaafb0fc5c34150e6e70ac2f6b5ef",
     "installer": {
         "script": [
             "Push-Location \"$dir\"",

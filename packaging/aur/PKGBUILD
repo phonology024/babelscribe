@@ -14,7 +14,7 @@ optdepends=(
   'python-pythainlp: Thai word boundaries in hybrid mode'
 )
 source=("$pkgname-$pkgver.tar.gz::https://files.pythonhosted.org/packages/source/b/$pkgname/$pkgname-$pkgver.tar.gz")
-sha256sums=('ed406871bb287d4f4a6fb2bf7295cebb7102f97c12ee018c90794444a610798c')
+sha256sums=('09e520943bda0c867c0fdf3cce6fcacf5767facaf451120a50a5036f21ae68a6')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
