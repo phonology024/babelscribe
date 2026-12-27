@@ -21,7 +21,8 @@ python tools/release.py X.Y.Z
 ```
 
 This writes the new version into every file that pins it (`pyproject.toml`, `babelscribe/__init__.py`, `server.json`,
-the `.mcpb` and plugin manifests, `docs/index.html`, the Scoop / AUR / Homebrew / winget files, the "PyPI:" line of the
+the `.mcpb` and plugin manifests, `docs/index.html`, the Scoop / AUR / Homebrew / winget files, the conda-forge
+recipe, the "PyPI:" line of the
 roadmap) and turns the **Unreleased** section of `CHANGELOG.md` into the release's section. It stops if that
 section is empty.
 
@@ -77,8 +78,8 @@ python tools/release.py --after-pypi
 ```
 
 Reads the sdist and wheel digests of the current version from PyPI and writes them into
-`packaging/scoop/babelscribe.json`, `packaging/aur/PKGBUILD`, `packaging/aur/.SRCINFO` and
-`HomebrewFormula/babelscribe.rb`. It then reads `SHA256SUMS-desktop.txt` from the GitHub release and writes the
+`packaging/scoop/babelscribe.json`, `packaging/aur/PKGBUILD`, `packaging/aur/.SRCINFO`,
+`packaging/conda-forge/recipe.yaml` and `HomebrewFormula/babelscribe.rb`. It then reads `SHA256SUMS-desktop.txt` from the GitHub release and writes the
 hash of `babelscribe-setup.exe` into `packaging/winget/`. Run it after `desktop.yml` has attached that file; run too
 early, it stops after the PyPI hashes and says so, and running it again finishes. If Python cannot reach GitHub,
 download the file and pass `--desktop-sums FILE`. Open a PR with that diff and merge it. If the dependency list changed in this
