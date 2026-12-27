@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches-ignore: ["finetune-check/**", "hybrid-bench/**"]     # those pushes only start the heavy by-hand workflows
+    branches: [main]             # a branch is tested by its pull request, not a second time by the push
     tags: ["**"]
   pull_request:
 jobs:
