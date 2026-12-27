@@ -7,6 +7,8 @@ section into the release's section.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
 ### Added
 - winget manifests for the Windows desktop app in `packaging/winget`. `tools/release.py` keeps their version and
   installer hash current.

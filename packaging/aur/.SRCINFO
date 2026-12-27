@@ -1,6 +1,6 @@
 pkgbase = babelscribe
 	pkgdesc = Transcribe audio and video into subtitles on any GPU (Vulkan/CUDA/Metal) or CPU, in 99 languages
-	pkgver = 0.6.1
+	pkgver = 0.6.2
 	pkgrel = 1
 	url = https://github.com/phonology024/babelscribe
 	arch = any
@@ -14,7 +14,7 @@ pkgbase = babelscribe
 	depends = python-mcp
 	depends = ffmpeg
 	optdepends = python-pythainlp: Thai word boundaries in hybrid mode
-	source = babelscribe-0.6.1.tar.gz::https://files.pythonhosted.org/packages/source/b/babelscribe/babelscribe-0.6.1.tar.gz
+	source = babelscribe-0.6.2.tar.gz::https://files.pythonhosted.org/packages/source/b/babelscribe/babelscribe-0.6.2.tar.gz
 	sha256sums = ed406871bb287d4f4a6fb2bf7295cebb7102f97c12ee018c90794444a610798c
 
 pkgname = babelscribe
