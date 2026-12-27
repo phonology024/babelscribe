@@ -171,7 +171,7 @@ folder that holds your media:
 ```bash
 docker run --rm -v "$PWD:/media" -v babelscribe-models:/models ghcr.io/phonology024/babelscribe talk.mp4   # writes talk.srt next to the input
 ```
-CPU by default, linux/amd64. For AMD and Intel GPUs on Linux there is a Vulkan image. Both, and building them yourself:
+CPU by default, for linux/amd64 and arm64. For AMD and Intel GPUs on Linux there is a Vulkan image. Both, and building them yourself:
 [docker/README.md](../docker/README.md).
 
 ## Prebuilt binaries
