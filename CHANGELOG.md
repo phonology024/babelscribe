@@ -14,6 +14,12 @@ section into the release's section.
   `speaker_names`; in the desktop app: *Label the speakers* and *Who is who* (#51).
 - winget manifests for the Windows desktop app in `packaging/winget`. `tools/release.py` keeps their version and
   installer hash current.
+- Linux on arm64 (Raspberry Pi 5, ARM servers): babelscribe now downloads the prebuilt `whisper-cli` (CPU) by
+  itself, and the Docker image is also built for `linux/arm64`.
+- A Vulkan variant of the Docker image (`:vulkan`, linux/amd64) for AMD and Intel GPUs on Linux, published with the
+  version tags.
+- A conda-forge recipe in `packaging/conda-forge` (not submitted; babelscribe is not on conda-forge), built and
+  tried in CI.
 
 ### Fixed
 - Windows desktop app: a long recording stopped for ever at "transcribing with ...", before whisper-cli started. ffmpeg
@@ -27,6 +33,8 @@ section into the release's section.
   licence folders are now replaced as a whole.
 - Windows installer: it now registers a silent uninstall command, which `winget uninstall` runs; without one winget
   reported success while the uninstall window was still waiting.
+- The Vulkan variant of the Docker image had no GPU driver inside, so it could not use a card passed to it. It now
+  holds Mesa's drivers.
 - The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says
   that translating sends the subtitle text to the model server on your computer.
 

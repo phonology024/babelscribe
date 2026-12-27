@@ -14,6 +14,8 @@ Vulkan SDK yourself. babelscribe downloads a prebuilt `whisper-cli` for your sys
 | NVIDIA on Linux (alternative) | CUDA | `linux-x64-cuda` (`--flavor cuda`) |
 | AMD / NVIDIA / Intel GPU on Linux | Vulkan | `linux-x64-vulkan` |
 | Apple Silicon | Metal | `macos-arm64-metal` |
+| Intel Mac | CPU | `macos-x64-cpu` (chosen by itself) |
+| Linux on arm64 (Raspberry Pi 5, ARM servers) | CPU | `linux-arm64-cpu` (chosen by itself) |
 | No usable GPU | CPU | `*-cpu` (`--flavor cpu`; chosen by itself where the Vulkan library is missing) |
 
 ## Features
@@ -176,14 +178,23 @@ The MCP tools use the `turbo` model (1.6 GB), or a smaller one when the computer
 (see [memory.md](memory.md)). To choose yourself, set `BABELSCRIBE_MODEL` in the server's environment, e.g.
 `"env": {"BABELSCRIBE_MODEL": "small"}` in the JSON above.
 
-## Docker
-No Python, ffmpeg or whisper.cpp on the host — the image has them, and the model is cached in a volume. There is no
-published image yet, so build it from a checkout, then run it on the folder that holds your media:
+## Homebrew (macOS and Linux)
+The repository is its own tap. The first install builds some dependencies and takes a few minutes:
 ```bash
-docker build -t babelscribe -f docker/Dockerfile .
-docker run --rm -v "$PWD:/media" -v babelscribe-models:/models babelscribe talk.mp4   # writes talk.srt next to the input
+brew tap phonology024/babelscribe https://github.com/phonology024/babelscribe
+brew trust phonology024/babelscribe      # current Homebrew asks for this for a tap of your own
+brew install phonology024/babelscribe/babelscribe
 ```
-CPU by default, linux/amd64; a Vulkan image for GPU hosts is one `--build-arg` away. Details: [docker/README.md](../docker/README.md).
+How it is tested: [packaging/homebrew/README.md](../packaging/homebrew/README.md).
+
+## Docker
+No Python, ffmpeg or whisper.cpp on the host — the image has them, and the model is cached in a volume. Run it on the
+folder that holds your media:
+```bash
+docker run --rm -v "$PWD:/media" -v babelscribe-models:/models ghcr.io/phonology024/babelscribe talk.mp4   # writes talk.srt next to the input
+```
+CPU by default, for linux/amd64 and arm64. For AMD and Intel GPUs on Linux there is a Vulkan image. Both, and building them yourself:
+[docker/README.md](../docker/README.md).
 
 ## Prebuilt binaries
 `.github/workflows/build-binaries.yml` builds `whisper-cli` + `whisper-quantize` for every row of the table in [How it works](#how-it-works) and attaches

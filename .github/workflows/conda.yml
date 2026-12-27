@@ -1,0 +1,57 @@
+# The conda-forge recipe in packaging/conda-forge, tried for real: rattler-build builds it from the source package on
+# PyPI, and the package it made is installed into a new environment and transcribes a file. Nothing is published.
+name: conda
+on:
+  pull_request:
+    paths: ["packaging/conda-forge/**", ".github/workflows/conda.yml"]
+  push:
+    branches: [main]
+    paths: ["packaging/conda-forge/recipe.yaml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recipe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      BABELSCRIBE_HOME: ${{ github.workspace }}/.babelscribe-ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rattler-build, from conda-forge (with micromamba; not every runner has conda)
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          environment-name: rb
+          create-args: rattler-build
+          condarc: |
+            channels: [conda-forge]
+
+      - name: Build the recipe (its own tests run too)
+        run: |
+          "$MAMBA_EXE" run -n rb rattler-build build --recipe packaging/conda-forge/recipe.yaml \
+            --variant-config packaging/conda-forge/ci-variants.yaml -c conda-forge --output-dir "$RUNNER_TEMP/out"
+
+      - name: Install the package it made into a new environment
+        run: |
+          out="$RUNNER_TEMP/out"; [ "$RUNNER_OS" = Windows ] && out="file:///$(cygpath -m "$RUNNER_TEMP/out")"
+          "$MAMBA_EXE" create -y -q -p "$RUNNER_TEMP/bs" -c "$out" -c conda-forge --override-channels babelscribe
+          "$MAMBA_EXE" list -p "$RUNNER_TEMP/bs" | tee installed.txt
+          for name in babelscribe ffmpeg imageio-ffmpeg mcp python; do grep -E "(^|[[:space:]])$name[[:space:]]" installed.txt; done
+
+      - name: The installed package transcribes a real file, every format, and its MCP server answers
+        run: |
+          curl -sSfL -o jfk.wav https://github.com/ggml-org/whisper.cpp/raw/v1.9.4/samples/jfk.wav
+          cp tests/smoke/real_transcription.py "$RUNNER_TEMP/smoke.py"
+          cp jfk.wav "$RUNNER_TEMP/jfk.wav"
+          cd "$RUNNER_TEMP"      # away from the checkout: what runs is what the package installed
+          "$MAMBA_EXE" run -p "$RUNNER_TEMP/bs" python smoke.py jfk.wav
+          "$MAMBA_EXE" run -p "$RUNNER_TEMP/bs" python -c \
+            "import babelscribe, sys; print(babelscribe.__file__); assert babelscribe.__file__.startswith(sys.prefix)"
