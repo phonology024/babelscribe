@@ -10,6 +10,8 @@ section into the release's section.
 ### Added
 - winget manifests for the Windows desktop app in `packaging/winget`. `tools/release.py` keeps their version and
   installer hash current.
+- Linux on arm64 (Raspberry Pi 5, ARM servers): babelscribe now downloads the prebuilt `whisper-cli` (CPU) by
+  itself, and the Docker image is also built for `linux/arm64`.
 
 ### Fixed
 - Windows desktop app: a long recording stopped for ever at "transcribing with ...", before whisper-cli started. ffmpeg

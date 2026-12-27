@@ -62,7 +62,7 @@ HISTORY: dict[str, list[str]] = {
     "CHANGELOG.md": ["{v}"],
     "ROADMAP.md": ["| **{v}** |", "({v}+)"],
     "docs/llms-full.txt": ["| **{v}** |", "({v}+)"],
-    "docker/README.md": ["for {v} or earlier", "after {v},"],
+    "docker/README.md": ["for {v} or earlier", "after {v},", "after {v} hold both"],
     "packaging/aur/README.md": ["babelscribe-{v}-1-any.pkg.tar.zst"],
     "packaging/README.md": ["The {v} installer"],
     "docs/desktop-app.md": ["(Installers up to {v} do not"],

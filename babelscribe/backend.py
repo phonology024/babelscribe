@@ -40,6 +40,7 @@ SHA256 = {
 # would change the whisper-cli every other platform runs. name -> (release tag, sha256 from that release's SHA256SUMS)
 LATER = {
     "whisper-cli-macos-x64-cpu.zip": ("v0.5.0", "ee42b85c95f8fa31899f0b3db1c87eb313e03765d05bd452ad781d845f4a9da1"),
+    "whisper-cli-linux-arm64-cpu.zip": ("v0.5.0", "06f3a9a78793ab675cc4539d6f1235be579be7d7d6b46deacb83ea6e6030103b"),
 }
 
 
@@ -53,14 +54,32 @@ EXE = "whisper-cli.exe" if os.name == "nt" else "whisper-cli"
 RECEIPT = "babelscribe-download.json"   # written next to a downloaded binary: where it came from, what it hashed to
 
 
-# Exactly the assets .github/workflows/build-binaries.yml produces and attaches to a release. asset_name used to
-# compose a name from the host OS/arch alone, so Linux arm64 (Docker on Apple Silicon, Raspberry Pi, ARM servers)
-# and Intel macOS asked for a file that was never built and got a bare "HTTP Error 404" with no explanation.
+# The published builds babelscribe downloads (.github/workflows/build-binaries.yml makes them; it also builds
+# windows-arm64-cpu, which joins this table once a release carries it). asset_name used to compose a name from the host
+# OS/arch alone, so a system without a build asked for a file that was never published and got a bare "HTTP Error 404".
 ASSETS = {
     ("windows", "x64", "vulkan"), ("windows", "x64", "cpu"),
     ("linux", "x64", "vulkan"), ("linux", "x64", "cuda"), ("linux", "x64", "cpu"),
+    ("linux", "arm64", "cpu"),
     ("macos", "arm64", "metal"), ("macos", "x64", "cpu"),
 }
+# The GPU build taken by default, by system. Where there is none, the CPU build is this system's own.
+GPU_BUILD = {(s, a): f for s, a, f in ASSETS if f in ("vulkan", "metal")}
+
+
+def this_system() -> tuple[str, str]:
+    name = platform.system()                       # any other system has no build; it is named as it calls itself
+    system = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}.get(name, name.lower())
+    return system, "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+
+
+def default_gpu_build() -> str | None:
+    """"vulkan" or "metal" when that is what this computer gets by default, else None (the CPU build is its own)."""
+    system, arch = this_system()
+    if (system, arch) in GPU_BUILD:
+        return GPU_BUILD[(system, arch)]
+    # a self-hosted mirror (BABELSCRIBE_RELEASES) may carry a Vulkan build where this project publishes none
+    return "vulkan" if RELEASES != DEFAULT_RELEASES and system != "macos" else None
 
 
 VULKAN_LOADER = {"Linux": "libvulkan.so.1", "Windows": "vulkan-1.dll"}
@@ -93,14 +112,14 @@ def no_vulkan_notice() -> str:
 
 
 def asset_name(flavor: str | None = None) -> str:
-    system = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}[platform.system()]
-    arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
-    # Apple Silicon: Metal. Intel Macs: CPU only (Accelerate), the only build for them. Windows and Linux: Vulkan,
-    # except without the Vulkan library, where only the CPU build can run. A flavour asked for is kept.
-    if flavor is None and system in ("linux", "windows") and vulkan_loader_missing():
+    system, arch = this_system()
+    gpu = default_gpu_build()
+    # Apple Silicon: Metal. Windows and Linux on x64: Vulkan, except without the Vulkan library, where only the CPU
+    # build can run. Intel Macs and arm64 Linux: CPU, the only build for them. A flavour asked for is kept.
+    if flavor is None and gpu == "vulkan" and vulkan_loader_missing():
         flavor = "cpu"
         print(no_vulkan_notice(), file=sys.stderr)
-    flavor = flavor or (("metal" if arch == "arm64" else "cpu") if system == "macos" else "vulkan")
+    flavor = flavor or gpu or "cpu"
     # A self-hosted mirror (BABELSCRIBE_RELEASES) may carry builds this project does not publish, so only the
     # default URL is checked against the table; a mirror is asked for the composed name as before.
     if RELEASES == DEFAULT_RELEASES and (system, arch, flavor) not in ASSETS:
@@ -154,7 +173,7 @@ def _stands_in_for_the_gpu_build(binary: Path) -> bool:
     library was missing), on a computer whose own build is the Vulkan one and can start now? Without this, a computer
     that only ever got the CPU build would keep it after its driver was installed. A build of an older babelscribe does
     not say, and stays."""
-    if platform.system() not in VULKAN_LOADER:
+    if platform.system() not in VULKAN_LOADER or default_gpu_build() != "vulkan":
         return False
     root = CACHE / "bin"
     if root not in binary.parents:
@@ -246,7 +265,7 @@ def fetch_binary(flavor: str | None = None) -> Path:
                                     "tag": tag if RELEASES == DEFAULT_RELEASES else None,
                                     "sha256": got, "verified": bool(want),
                                     # a CPU build where Vulkan is this system's own: see _stands_in_for_the_gpu_build
-                                    "stand_in": name.endswith("-cpu.zip") and platform.system() in VULKAN_LOADER})
+                                    "stand_in": name.endswith("-cpu.zip") and default_gpu_build() == "vulkan"})
 
 
 def _unpack(part: Path, dest: Path, receipt: dict) -> Path:

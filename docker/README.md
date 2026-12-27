@@ -13,7 +13,9 @@ docker build -t babelscribe -f docker/Dockerfile .
 
 The image is built from the checkout itself, so it is the version you cloned. The build downloads the
 `whisper-cli` release asset and fails if this platform has none, so a broken image never gets built.
-linux/amd64 only: no `linux-arm64` whisper-cli is published yet.
+It builds for the computer you build it on: linux/amd64, or linux/arm64 (Raspberry Pi 5, ARM servers, Docker on Apple
+Silicon), which gets the `linux-arm64-cpu` build. Images published from a version tag after 0.6.1 hold both, and
+`docker run` takes the one for your computer.
 
 From the first version tag after 0.4.0, `.github/workflows/docker.yml` builds the same image, checks that it
 transcribes a file, and pushes it to `ghcr.io/phonology024/babelscribe:<version>`. Until that has run once, the
@@ -59,7 +61,7 @@ docker run --rm -it -v "$PWD:/media" -v babelscribe-models:/models --entrypoint 
 
 The default build is **CPU**: it runs anywhere, and a Vulkan build without a passed-through GPU fails with
 `libvulkan.so.1: cannot open shared object file`. If you have an AMD/Intel/NVIDIA card and want it used, build
-the Vulkan variant and give the container the device:
+the Vulkan variant (linux/amd64 only: there is no arm64 Vulkan build) and give the container the device:
 
 ```bash
 docker build --build-arg BABELSCRIBE_FLAVOR=vulkan -t babelscribe:vulkan -f docker/Dockerfile .
