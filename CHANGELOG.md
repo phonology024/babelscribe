@@ -7,21 +7,28 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Added
+- Speaker labels: `--speakers` writes who spoke when, `Speaker 1:`, `Speaker 2:` ..., in every format, on every system,
+  with nothing extra to install (about 65 MB downloaded the first time). If two to four people speak, say how many
+  (`--speakers 2`): fewer mistakes. `babelscribe convert talk.json --speaker-names "Anna,Ben"` puts names in. In MCP:
+  `speakers`, `speaker_count` and `speaker_names`; in the desktop app: *Label the speakers* and *Who is who* (#51). How
+  often the labels are right: `docs/speaker-diarization.md`.
+- Linux on arm64 (Raspberry Pi 5, ARM servers): babelscribe now downloads the prebuilt `whisper-cli` (CPU) by
+  itself, and the Docker image is also built for `linux/arm64` (#56).
+- A Vulkan variant of the Docker image (`:vulkan`, linux/amd64) for AMD and Intel GPUs on Linux, published with the
+  version tags (#12).
+- A conda-forge recipe in `packaging/conda-forge` (not submitted; babelscribe is not on conda-forge), built and
+  tried in CI (#22).
+
+### Fixed
+- The Vulkan variant of the Docker image had no GPU driver inside, so it could not use a card passed to it. It now
+  holds Mesa's drivers.
+
 ## [0.6.2] - 2026-12-27
 
 ### Added
-- Speaker labels: `--speakers` (or `--speakers 2` when you know how many people speak) writes who spoke when, `Speaker 1:`,
-  `Speaker 2:` ..., in every format, on every system, with nothing extra to install (about 65 MB downloaded the first
-  time). `babelscribe convert talk.json --speaker-names "Anna,Ben"` puts names in. In MCP: `speakers`, `speaker_count` and
-  `speaker_names`; in the desktop app: *Label the speakers* and *Who is who* (#51).
 - winget manifests for the Windows desktop app in `packaging/winget`. `tools/release.py` keeps their version and
   installer hash current.
-- Linux on arm64 (Raspberry Pi 5, ARM servers): babelscribe now downloads the prebuilt `whisper-cli` (CPU) by
-  itself, and the Docker image is also built for `linux/arm64`.
-- A Vulkan variant of the Docker image (`:vulkan`, linux/amd64) for AMD and Intel GPUs on Linux, published with the
-  version tags.
-- A conda-forge recipe in `packaging/conda-forge` (not submitted; babelscribe is not on conda-forge), built and
-  tried in CI.
 
 ### Fixed
 - Windows desktop app: a long recording stopped for ever at "transcribing with ...", before whisper-cli started. ffmpeg
@@ -35,8 +42,6 @@ section into the release's section.
   licence folders are now replaced as a whole.
 - Windows installer: it now registers a silent uninstall command, which `winget uninstall` runs; without one winget
   reported success while the uninstall window was still waiting.
-- The Vulkan variant of the Docker image had no GPU driver inside, so it could not use a card passed to it. It now
-  holds Mesa's drivers.
 - The Claude Desktop bundle and the plugin's README listed five of the eight tools. The plugin's README now also says
   that translating sends the subtitle text to the model server on your computer.
 
