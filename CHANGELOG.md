@@ -16,7 +16,7 @@ section into the release's section.
 - Linux on arm64 (Raspberry Pi 5, ARM servers): babelscribe now downloads the prebuilt `whisper-cli` (CPU) by
   itself, and the Docker image is also built for `linux/arm64` (#56).
 - A Vulkan variant of the Docker image (`:vulkan`, linux/amd64) for AMD and Intel GPUs on Linux, published with the
-  version tags (#12).
+  version tags. Nobody has run it on a real card yet (#12).
 - A conda-forge recipe in `packaging/conda-forge` (not submitted; babelscribe is not on conda-forge), built and
   tried in CI (#22).
 
