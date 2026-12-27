@@ -70,7 +70,7 @@ MCP tools now write a `.json` by default.
 **Who spoke when.** For interviews, meetings and podcasts:
 ```bash
 babelscribe interview.mp3 --speakers                  # finds out how many people speak
-babelscribe interview.mp3 --speakers 2                # you know there are two: more reliable
+babelscribe interview.mp3 --speakers 2                # you know there are two: fewer mistakes
 babelscribe convert interview.json -f srt,txt --speaker-names "Anna,Ben"   # names, in the order they first speak
 ```
 `srt`, `vtt` and `ass` say `Speaker 1:` where the speaker changes, `txt` becomes one paragraph per turn, and every
@@ -78,6 +78,8 @@ segment of the `json` gets a `speaker`. A sentence in which the speaker changes 
 JSON, so later exports, translations and burned-in subtitles have them too; the same name twice makes one person of two
 labels. The first run downloads the speaker program and its two models (about 65 MB). They run on the CPU, on every
 system, and nothing leaves your computer.
+
+Telling the number helps when two to four people speak. With more, let it find out.
 
 Labels say "the same voice", not who it is, and they are not always right: most of all where people talk at once, or
 sound alike, or say only a word. Numbers from real meetings and shows: [speaker-diarization.md](speaker-diarization.md).

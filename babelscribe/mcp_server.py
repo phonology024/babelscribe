@@ -145,7 +145,8 @@ def build():
             the transcription is still returned, with a note; you can then translate the text yourself.
         speakers: true = label who spoke when ("Speaker 1: ..."), for interviews, meetings and podcasts. Slower; the
             first time it downloads ~65 MB. Labels can be wrong where people talk at once or sound alike.
-        speaker_count: how many people speak, if the user said so or it is clear (more reliable); 0 = find out.
+        speaker_count: how many people speak, if the user said so or it is clear (helps with 2 to 4
+            people); 0 = find out.
             To put real names on the speakers afterwards, call convert_subtitles with speaker_names.
         Returns the files written, detected language, device used, and the transcript text."""
         src = Path(file_path).expanduser()

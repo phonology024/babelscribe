@@ -161,18 +161,21 @@ def threshold_for(seconds: float) -> float:
 
 def turns(media: str | Path, count: int | None = None, threshold: float | None = None,
           progress: Callable[[float], None] | None = None) -> list[tuple[float, float, int]]:
-    """[(start, end, speaker number)] in time order. count: how many people speak, when it is known."""
+    """[(start, end, speaker number)] in time order. count: how many people speak, when it is known.
+
+    Asked for exactly N speakers, sherpa-onnx gives one to a laugh or a cough and makes one person of two. So it finds
+    them by itself first, and the N who speak most stay; only when it finds fewer is it asked for N."""
     exe, segmentation, embedding = (p.resolve() for p in ensure())
     with tempfile.TemporaryDirectory() as d:
         segmentation, embedding = _within_reach(segmentation, d), _within_reach(embedding, d)
         wav = Path(d) / "in.wav"
         transcribe.to_wav16k(Path(media), wav)
         threads = min(THREADS, os.cpu_count() or 1)
+        by_voice = f"--clustering.cluster-threshold={threshold or threshold_for(wav.stat().st_size / 32000)}"
         cmd = [str(exe), f"--segmentation.pyannote-model={segmentation}", f"--segmentation.num-threads={threads}",
                f"--segmentation.pyannote-window-shift-ratio={WINDOW_SHIFT}",
                f"--embedding.model={embedding}", f"--embedding.num-threads={threads}",
-               f"--clustering.num-clusters={count}" if count else f"--clustering.cluster-threshold={threshold or threshold_for(wav.stat().st_size / 32000)}",
-               wav.name]
+               by_voice, wav.name]
         found: list[tuple[float, float, int]] = []
 
         def on_line(line: str) -> None:
@@ -182,7 +185,21 @@ def turns(media: str | Path, count: int | None = None, threshold: float | None =
             elif progress and (pct := re.match(r"\s*progress ([\d.]+)%", line)):
                 progress(float(pct[1]))
         transcribe.run_cli(cmd, on_line=on_line, name="the speaker program", cwd=d)
-    return sorted(found)
+        if count and len({k for *_, k in found}) < count:
+            cmd[cmd.index(by_voice)] = f"--clustering.num-clusters={count}"
+            found.clear()
+            transcribe.run_cli(cmd, on_line=on_line, name="the speaker program", cwd=d)
+    return _the_main(sorted(found), count) if count else sorted(found)
+
+
+def _the_main(turns: list[tuple[float, float, int]], count: int) -> list[tuple[float, float, int]]:
+    """The turns with only the `count` people who speak most; what the others said goes to whoever speaks next to it."""
+    total: dict[int, float] = {}
+    for a, b, k in turns:
+        total[k] = total.get(k, 0.0) + b - a
+    stay = set(sorted(total, key=lambda k: total[k])[-count:])
+    main = [t for t in turns if t[2] in stay]
+    return [t if t[2] in stay else (t[0], t[1], min(main, key=lambda m: max(m[0] - t[1], t[0] - m[1]))[2]) for t in turns]
 
 
 def _at(t: float, turns: list, before: int | None) -> int | None:

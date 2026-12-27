@@ -180,7 +180,7 @@ export function Options(props: {
                 </select>
               </div>
               <Callout icon={<Info aria-hidden />}>
-                Choose the number if you know it: the labels get more reliable. The first time, it downloads about 65 MB.
+                If two to four people speak, choose the number: fewer mistakes. The first time, it downloads about 65 MB.
               </Callout>
             </div>
           )}

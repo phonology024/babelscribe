@@ -1,18 +1,93 @@
-# Speaker labels (diarization): options and measured cost
+# Speaker labels: how they are made and how good they are
 
-Research for [#9](https://github.com/phonology024/babelscribe/issues/9). Everything below was run on an Apple M4 Pro
-(48 GB, Metal) on 30 Oct 2026 with `babelscribe` 0.3.2, so the numbers are reproducible, not estimates. Nothing here is
-implemented yet.
+`--speakers` writes who spoke when: `Speaker 1:`, `Speaker 2:`, ... How to use it: [usage.md](usage.md#who-spoke-when).
+This page has the choices behind it and the measurements ([#9](https://github.com/phonology024/babelscribe/issues/9),
+[#51](https://github.com/phonology024/babelscribe/issues/51)).
 
-**The question:** is there a light, offline, no-account way to label speakers that works on non-NVIDIA GPUs and keeps
-the install small?
+**In short:** on 23 recordings that were not used to set any number (4.6 hours: interviews, news and talk shows, meetings),
+**93% of the words** got the right speaker, and 8.3% of the speaking time the wrong one. The **number** of people was
+exactly right in only 5 of the 23; on average it was off by 1.7. So: good for reading and searching a conversation, not
+for quoting someone without listening.
 
-**Short answer:** yes — `sherpa-onnx` (2 wheels, 11.6 MB, no CUDA) with a 47 MB pair of ONNX models. It runs on the CPU,
-so it works identically on AMD, Intel, Apple and NVIDIA. Measured at **6.4×–23× realtime**, i.e. a 5-minute interview
-costs 47 s on top of the transcription. Two caveats: it needs a threshold that adapts to the recording, and the numbers
-below come from synthetic voices, so real recordings are still unmeasured.
+## How it works
 
----
+1. A ready-made program, [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4, finds the turns on the CPU, the same
+   on every computer, whatever its GPU. pyannote's segmentation model 3.0 marks where voices change; 3D-Speaker's CAM++
+   model turns each stretch into a voice print; prints that are close enough count as one person. babelscribe downloads the
+   program and the two models the first time (about 65 MB) and checks them against pinned SHA-256 sums.
+2. Whisper's words are given to whoever speaks at that moment. A segment in which the speaker changes is cut there. Word
+   times are a few tenths of a second off, so a change moves to the end of a sentence when one is within 4 words and 1.5
+   seconds: on 11 clips, changes at the end of a sentence went from 60 of 162 to 107 of 160, with the same share of words
+   right.
+3. Speakers are numbered in the order they first speak. `convert --speaker-names` puts names in.
+
+With accurate mode's Thai and Hindi fine-tunes there are no word times, so there each line goes to whoever speaks most of it.
+
+## Measured on real recordings
+
+Audio: [VoxConverse](https://github.com/joonson/voxconverse) (interviews, news, talk shows) and the
+[AMI](https://groups.inf.ed.ac.uk/ami/corpus/) meeting corpus (four people around a table, mixed headset microphones), both
+CC BY 4.0, with their own speaker marks. *Wrong speaker* is the share of the speaking time given to someone else, without
+any tolerance at the edges. Words were transcribed with the default model (`large-v3-turbo`).
+
+The recordings kept aside. No number here was set on them; an early look at some of them did show that one threshold for
+every length counts far too many people, which led to the next section:
+
+| | files | wrong speaker |
+|---|---|---|
+| up to 5 minutes | 9 | 7.7% |
+| 5 to 15 minutes | 6 | 7.2% |
+| 17 to 37 minutes | 8 | 8.7% |
+| all | 23 | **8.3%** |
+
+It varies a lot from one recording to the next: 0.2% in the best, 25% in the worst (three people counted as nine). Words
+were checked on the 15 of them up to 13 minutes, 19,823 words: 93.0% right. Longer than 40 minutes: not measured.
+
+### The threshold has to grow with the length
+
+How different two voices must be to count as two people is the one setting that matters. An earlier version of this page
+recommended 0.4, from three synthetic voices. On real recordings that is far too low, and no single number works: the longer
+someone talks, the more their own voice varies.
+
+| meeting of 4 people | 0.65 | 0.75 | 0.85 | 0.95 |
+|---|---|---|---|---|
+| 14 min | 11 found | 7 | 5 | 4 |
+| 25 min | 12 | 8 | 5 | 4 |
+| 39 min | 12 | 8 | 5 | 4 |
+
+Clips under 5 minutes are best at 0.65 (0.6 and 0.7: slightly worse; 0.8: twice as many errors). So babelscribe uses 0.65 up
+to 5 minutes and 0.1 more each time the length doubles, 1.0 at most. On the recordings kept aside, that took the wrong
+speaker from 15.7% (0.65 for everything) to 8.3%.
+
+### Telling it how many people speak
+
+Asked for exactly N speakers, the program often gives one to a laugh or a cough and makes one person of two real ones. So
+with `--speakers N` babelscribe lets it find the speakers first and keeps the N who speak most; only when it finds fewer does
+it ask for N. On the recordings kept aside:
+
+| | find out | N, asked plainly | `--speakers N` |
+|---|---|---|---|
+| 2 to 4 people (7 files), wrong speaker | 10.2% | 13.6% | **7.4%** |
+| 2 to 4 people, words right | 81.4% | 94.5% | 90.8% |
+| 5 or more (16 files), wrong speaker | **6.9%** | 7.6% | 7.9% |
+
+(One of the seven has a single speaker.) So: say the number when it is small, leave it out for a larger group.
+
+### Speed
+
+On a Ryzen CPU with 4 threads: 4.8 s for 3 minutes, 33 s for 20 minutes, so about 35 times faster than real time. It moves
+its 10 second window by a quarter instead of a tenth, which takes half the time and was no less accurate.
+
+### Models compared
+
+16 clips, 52 minutes, wrong speaker at each model's best threshold:
+
+| voice print model | wrong speaker, shows | wrong speaker, meetings |
+|---|---|---|
+| **CAM++ (3D-Speaker), 0.65** | 3.3% | 8.1% |
+| ResNet34-LM (WeSpeaker), 0.6 | 4.2% | 9.2%, twice as slow |
+
+ERes2Net (3D-Speaker), which this page first recommended, was much slower and at 0.4 found 16 people in a meeting of four.
 
 ## What already ships in whisper.cpp, and why neither option is enough
 
@@ -47,84 +122,6 @@ Adds a `speaker_turn_next` boolean to each segment (it does appear in the `-ojf`
 So `-tdrz` would mean maintaining our own converted models, English-only, to get turn *boundaries* rather than speaker
 identities. Not worth it.
 
----
-
-## The viable option: sherpa-onnx
-
-A C++/ONNX runtime speaker-diarization pipeline with Python bindings. No PyTorch, no CUDA, no account, no network at
-inference time.
-
-### Install cost
-
-| Piece | Download | On disk |
-|---|---|---|
-| `sherpa-onnx` 2.0.1 wheel (macOS arm64, cp311) | 2.1 MB | 5 MB |
-| `sherpa-onnx-core` 2.0.1 wheel (macOS arm64) | 9.5 MB | 34 MB |
-| Other dependencies | **none** | |
-| Segmentation model (`sherpa-onnx-pyannote-segmentation-3-0`) | 7.0 MB | 7 MB |
-| Embedding model (`3dspeaker_eres2net_base`, 16 kHz) | 39.6 MB | 40 MB |
-| **Total** | **≈ 58 MB** (11.6 MB of wheels + 46.6 MB of models) | **≈ 86 MB** |
-
-Sizes are the file sizes PyPI and the sherpa-onnx GitHub release report (checked 2026-11-10); "on disk" for the
-wheels is the sum of the unpacked files. For comparison, the Whisper model babelscribe already downloads is
-1.6 GB, so this is about 4% more to download and about 5% more on disk, and the models are a lazy download like
-the Whisper ones. No CUDA toolkit, no PyTorch (which would be ~2 GB and would pull a GPU stack that does not
-work on AMD without ROCm).
-
-### Accuracy, measured
-
-| Test | Correct answer | Result |
-|---|---|---|
-| 2 voices, one per channel, sequential | 2 speakers, turns in the right places | ✅ 2 speakers, both turns correct |
-| **Same voice both channels** (false-positive check) | 1 speaker | ✅ 1 speaker — no invented speaker, unlike `-di` |
-| 3 voices (Samantha, Daniel, Karen), sequential | 3 speakers | ✅ 3 speakers, all three turns correct |
-
-Getting the three-voice case right needed `threshold=0.4`. The library default of `0.5` merges Samantha and Karen into
-one speaker. A sweep on the same file:
-
-| threshold | speakers found |
-|---|---|
-| 0.3 | 3 ✅ |
-| 0.4 | 3 ✅ |
-| 0.5 (default) | 2 ❌ |
-| 0.6–0.8 | 2 ❌ |
-
-On the two-voice file every threshold from 0.3 to 0.8 gave the correct 2, so 0.4 is safe there too. **This is the main
-risk:** the right threshold depends on the recording, and a fixed default will sometimes merge two similar voices.
-A future implementation should expose it, and probably default to 0.4 rather than the library's 0.5.
-
-### Speed, measured
-
-Single-threaded CPU, no GPU used:
-
-| Audio | Diarization time | Realtime factor |
-|---|---|---|
-| 13 s | 0.56 s | 23× |
-| 20 s | 1.6 s | 12.6× |
-| 63 s | 8.6 s | 7.2× |
-| 100 s | 12.8 s | 7.8× |
-| 300 s | 47.0 s | 6.4× |
-
-It scales roughly linearly at ~6–7× realtime on longer files. On the same machine whisper.cpp transcribes at ~23×
-realtime, so **diarization costs about 3–4× the transcription time**. For a 5-minute interview: ~13 s to transcribe,
-~47 s for speaker labels. Worth it when the user asks for it, too slow to run unconditionally.
-
-### Merging with the transcript
-
-The transcript and the speaker turns are separate timelines, so each whisper segment is assigned to whichever
-diarization turn it overlaps most. Demonstrated end to end on the 3-voice file:
-
-```
-[Speaker 1] So the main thing I wanted to raise today is the release schedule, because we are already behind on the migration.
-[Speaker 0] Right. And I think the blocker there is the database change that nobody has had time to look at properly.
-[Speaker 2] I can take that one. I have been working with the same schema in my own project for a few months now.
-```
-
-All three segments attributed correctly. Note the speaker numbers are arbitrary cluster ids (1, 0, 2 in time order);
-they need renumbering by first appearance before they are shown to a user.
-
----
-
 ## Options considered and rejected
 
 | Option | Why not |
@@ -135,22 +132,3 @@ they need renumbering by first appearance before they are shown to a user.
 | **`-di`** | Only works on separate tracks; cannot work on the mono file babelscribe produces. |
 | **`-tdrz`** | English-only, no model for the models we ship; silently returns nothing otherwise. |
 | **Cloud APIs** | Against the project's whole premise — offline, nothing uploaded. |
-
----
-
-## Recommendation
-
-1. **Implement with sherpa-onnx**, as an opt-in flag (`--speakers` / a `diarize: true` MCP argument) rather than a
-   default, because it adds 3–4× the transcription time and a 47 MB model download.
-2. **Default `threshold=0.4`**, expose it, and document that two similar voices can merge.
-3. **Plain-language output** — `Speaker 1:` prefixes in `txt`/`srt`, a `speaker` key per segment in `json`. Keep the
-   `json` addition optional so the pinned output keys in `API_STABILITY.md` are untouched.
-4. **Do not advertise speaker *identification*** — this labels "who spoke when", not "this is Anna". Naming speakers
-   would need enrolment samples, a much bigger feature.
-
-## What is still unknown
-
-Every measurement above used synthetic macOS `say` voices, which are unusually clean and well separated. Real
-meetings — crosstalk, background noise, similar-sounding people, more than three speakers — are **unmeasured** and are
-where diarization usually degrades. Before implementing, it is worth running this on one real interview with known
-speakers. That is the only number here I would not trust yet.

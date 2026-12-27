@@ -218,9 +218,17 @@ def test_what_the_program_prints_is_read(monkeypatch, tmp_path):
             on_line(line + "\n")
     monkeypatch.setattr(transcribe, "run_cli", run_cli)
     assert speakers.turns("x.mp3", progress=pct.append) == [(0.031, 6.629, 0), (6.629, 22.205, 1)] and pct == [40.5, 100.0]
-    assert f"--clustering.cluster-threshold=0.75" in ran[0]          # ten minutes long
+    assert "--clustering.cluster-threshold=0.75" in ran[0]          # ten minutes long
     speakers.turns("x.mp3", count=2)
-    assert "--clustering.num-clusters=2" in ran[1] and not any("threshold" in c for c in ran[1])
+    assert len(ran) == 2 and ran[1] == ran[0], "it found two by itself"
+    assert {k for *_, k in speakers.turns("x.mp3", count=1)} == {1}, "the one who speaks most"
+    assert speakers.turns("x.mp3", count=3) == [(0.031, 6.629, 0), (6.629, 22.205, 1)]
+    assert "--clustering.num-clusters=3" in ran[-1] and not any("threshold" in c for c in ran[-1])
+
+
+def test_a_known_number_keeps_those_who_speak_most():
+    turns = [(0, 10, 4), (10, 10.5, 9), (11, 20, 2), (20, 21, 7), (21.5, 30, 4)]
+    assert speakers._the_main(turns, 2) == [(0, 10, 4), (10, 10.5, 4), (11, 20, 2), (20, 21, 2), (21.5, 30, 4)]
 
 
 def archive(tmp_path, *names):

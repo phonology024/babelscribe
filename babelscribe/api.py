@@ -241,7 +241,7 @@ def transcribe_file(
     """Transcribe one audio/video file. Returns a summary dict (files written, language, device, segments, text).
 
     speakers: True labels who spoke when ("Speaker 1", "Speaker 2", ...); a number says how many people speak, which
-    is more reliable than letting it find out. If the labels fail, the transcript is written without them and
+    makes fewer mistakes with two to four people. If the labels fail, the transcript is written without them and
     speakers_note says why.
 
     progress, when given, is called with how far the file is, 0 to 100 (never going back), from whisper-cli's
