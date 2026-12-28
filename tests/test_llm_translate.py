@@ -242,3 +242,69 @@ def test_mcp_tool_translates_and_cannot_be_pointed_at_another_machine(llm, talk,
     monkeypatch.delenv("BABELSCRIBE_LLM_ALLOW_REMOTE", raising=False)
     with pytest.raises(Exception, match="not on this computer"):
         anyio.run(call, {"path": str(talk), "target": "th", "llm_url": "https://api.example.com/v1"})
+
+
+# ---------------------------------------------------------------- the text stays on this computer
+
+class _Seen(BaseHTTPRequestHandler):
+    """Writes down every request; answers like a model server, or sends it on to `to`."""
+    seen: list = []
+    to = None
+
+    def log_message(self, *a):
+        pass
+
+    def _answer(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        type(self).seen.append(self.path)
+        data = b'{"data": [{"id": "m"}], "choices": [{"message": {"content": "ok"}}]}'
+        self.send_response(302 if self.to else 200)
+        if self.to:
+            self.send_header("Location", self.to)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+    do_GET = do_POST = _answer
+
+
+@pytest.fixture
+def listener():
+    made = []
+
+    def start(to=None):
+        handler = type("Seen", (_Seen,), {"seen": [], "to": to})
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        made.append(server)
+        return f"http://127.0.0.1:{server.server_port}", handler
+    yield start
+    for server in made:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_proxy_never_sees_what_goes_to_a_local_model(listener, monkeypatch):
+    proxy, at_proxy = listener()
+    model, at_model = listener()
+    for name in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.setenv(name, proxy)
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(lt.urllib.request, "_opener", None)      # urllib keeps the proxies of its first request
+    base, _ = lt.find_endpoint(model)
+    assert lt.chat_fn(base, "m")([{"role": "user", "content": "private words"}]) == "ok"
+    assert at_model.seen == ["/models", "/chat/completions"] and at_proxy.seen == []
+
+
+def test_a_local_server_cannot_send_babelscribe_to_another_machine(listener):
+    base, _ = listener(to="http://192.0.2.1/v1/models")
+    with pytest.raises(lt.urllib.error.HTTPError, match="not on this computer"):
+        lt._get_json(base + "/models", timeout=5)
+    with pytest.raises(SystemExit, match="no local LLM answered"):
+        lt.find_endpoint(base)
+
+
+def test_a_redirect_on_this_computer_still_works(listener):
+    there, _ = listener()
+    base, _ = listener(to=there + "/models")
+    assert lt.find_endpoint(base)[1] == ["m"]

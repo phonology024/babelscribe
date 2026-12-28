@@ -67,12 +67,28 @@ def is_local(url: str) -> bool:
         return False
 
 
+class _StayLocal(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_local(newurl):
+            raise urllib.error.HTTPError(req.full_url, code, f"it sent babelscribe on to {newurl}, which is not on this "
+                                         f"computer", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open(request: urllib.request.Request, timeout: float):
+    """For a server on this computer: never through a proxy (urllib would hand it the transcript, even for 127.0.0.1),
+    and never on to another machine."""
+    if is_local(request.full_url):
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}), _StayLocal).open(request, timeout=timeout)
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
 def _get_json(url: str, payload: dict | None = None, timeout: float = TIMEOUT, key: str | None = None) -> dict:
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=timeout) as r:
+    with _open(urllib.request.Request(url, data=data, headers=headers), timeout) as r:
         return json.loads(r.read().decode("utf-8"))
 
 

@@ -21,6 +21,11 @@ section into the release's section.
   tried in CI (#22).
 
 ### Fixed
+- Translating with a model on this computer: when a proxy was set (`HTTP_PROXY`, or Windows' proxy settings), the
+  subtitle text could go through the proxy. It now goes straight to the model server, and a local server that redirects
+  to another machine is refused.
+- `burn`, when it failed, deleted a file that was already there under the output's name. The video is now written under
+  another name and only replaces that file when it is finished, and an output that is not a video file is refused.
 - The Vulkan variant of the Docker image had no GPU driver inside, so it could not use a card passed to it. It now
   holds Mesa's drivers.
 

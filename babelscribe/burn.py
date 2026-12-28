@@ -8,6 +8,7 @@ Three looks, all drawn by ffmpeg's libass from an ASS file sized for the actual 
 The input video is never changed. Audio is copied."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import platform
@@ -401,11 +402,15 @@ def burn_file(
     dest = Path(out).expanduser().resolve() if out else video.with_name(video.stem + ".subbed.mp4")
     if dest == video:
         raise SystemExit("the output would overwrite the input video; pass another -o")
+    if dest.suffix.lower() not in VIDEO:
+        raise SystemExit(f"the output must be a video file ({', '.join(sorted(VIDEO))}), not {dest.name}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     ffmpeg = burn_ffmpeg()
     info = probe(video, ffmpeg)
     width, height = parse_size(info, video)
     seconds = parse_duration(info)
+    # Written under another name first: a burn that fails must not cost a file that was already there.
+    part = dest.with_name(f"{dest.stem}.{os.getpid()}.part{dest.suffix}")
 
     with tempfile.TemporaryDirectory() as d:
         if subs.suffix.lower() == ".ass":
@@ -437,15 +442,19 @@ def burn_file(
             tries.append((SOFTWARE, "copy"))               # a GPU encoder can refuse a size or pixel format
         tries.append((SOFTWARE, "aac"))                    # audio that an .mp4 cannot hold as it is
         err = ""
-        for video_args, audio in tries:
-            code, err = _run_ffmpeg(burn_command(ffmpeg, video, dest, "subs.ass", video_args, audio), d, seconds, progress)
-            if code == 0:
-                if progress:
-                    progress(100.0)
-                log(f"-> {dest}")
-                return {"file": str(dest), "style": used, "subtitles": str(subs), "encoder": video_args[1],
-                        "size": f"{width}x{height}"}
-        dest.unlink(missing_ok=True)
+        try:
+            for video_args, audio in tries:
+                code, err = _run_ffmpeg(burn_command(ffmpeg, video, part, "subs.ass", video_args, audio), d, seconds, progress)
+                if code == 0:
+                    os.replace(part, dest)
+                    if progress:
+                        progress(100.0)
+                    log(f"-> {dest}")
+                    return {"file": str(dest), "style": used, "subtitles": str(subs), "encoder": video_args[1],
+                            "size": f"{width}x{height}"}
+        finally:
+            with contextlib.suppress(OSError):
+                part.unlink()
         raise RuntimeError(f"ffmpeg could not write {dest.name}:\n{err[-1500:]}")
 
 
