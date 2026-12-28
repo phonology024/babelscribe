@@ -60,6 +60,8 @@ HISTORY: dict[str, list[str]] = {
     "packaging/winget/phonology024.babelscribe.yaml": ["ManifestVersion: {v}", ".{v}.schema.json"],
     "packaging/winget/phonology024.babelscribe.installer.yaml": ["ManifestVersion: {v}", ".{v}.schema.json"],
     "packaging/winget/phonology024.babelscribe.locale.en-US.yaml": ["ManifestVersion: {v}", ".{v}.schema.json"],
+    # a library the formula installs, whose number can be the same as ours
+    "HomebrewFormula/babelscribe.rb": ["/imageio_ffmpeg-{v}"],
     "CHANGELOG.md": ["{v}"],
     "ROADMAP.md": ["| **{v}** |", "({v}+)"],
     "docs/llms-full.txt": ["| **{v}** |", "({v}+)"],
