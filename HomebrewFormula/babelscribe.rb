@@ -3,7 +3,7 @@ class Babelscribe < Formula
 
   desc "Transcribe audio and video into subtitles on any GPU or CPU, in 99 languages"
   homepage "https://github.com/phonology024/babelscribe"
-  url "https://files.pythonhosted.org/packages/4d/f5/70e9f4038e9db80811f108f8b8e272ecd33110a6571944a13446ab2e0cc6/babelscribe-0.6.2.tar.gz"
+  url "https://files.pythonhosted.org/packages/4d/f5/70e9f4038e9db80811f108f8b8e272ecd33110a6571944a13446ab2e0cc6/babelscribe-0.7.0.tar.gz"
   sha256 "09e520943bda0c867c0fdf3cce6fcacf5767facaf451120a50a5036f21ae68a6"
   license "MIT"
 

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
 PackageIdentifier: phonology024.babelscribe
-PackageVersion: 0.6.2
+PackageVersion: 0.7.0
 PackageLocale: en-US
 Publisher: babelscribe
 PublisherUrl: https://github.com/phonology024
@@ -25,6 +25,6 @@ Tags:
 - transcription
 - vtt
 - whisper
-ReleaseNotesUrl: https://github.com/phonology024/babelscribe/releases/tag/v0.6.2
+ReleaseNotesUrl: https://github.com/phonology024/babelscribe/releases/tag/v0.7.0
 ManifestType: defaultLocale
 ManifestVersion: 1.9.0
