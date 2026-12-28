@@ -19,6 +19,6 @@ AppsAndFeaturesEntries:
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/phonology024/babelscribe/releases/download/v0.7.0/babelscribe-setup.exe
-  InstallerSha256: 55AF81C3B29968877B327D2183AEA1767C56ADEEBFB6D3754F8437D4F9209D1D
+  InstallerSha256: D64CEC034B8F0412E38CA0749D2148884845FF5F44875BC072ED49913BD0790F
 ManifestType: installer
 ManifestVersion: 1.9.0
