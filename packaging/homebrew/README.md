@@ -17,6 +17,9 @@ brew trust phonology024/babelscribe      # current Homebrew refuses formulae fro
 brew install phonology024/babelscribe/babelscribe
 ```
 
+**Intel Mac:** use the desktop app or `pip install babelscribe` instead. Homebrew stopped supporting Intel Macs in
+September 2026; there `brew install` compiles every dependency and can take hours.
+
 The first install builds the Rust-based dependencies (`cryptography`, `pydantic-core`, `rpds-py`) and takes a
 few minutes.
 
