@@ -94,6 +94,24 @@ def retime_words(seg: dict) -> bool:
     return True
 
 
+def rename_speakers(segs: list[dict], names: list[str] | None) -> int:
+    """Put real names on the speakers, in the order they first speak: ["Anna", "Ben"] for Speaker 1 and Speaker 2.
+    An empty name leaves that speaker as it is. Returns how many were renamed."""
+    names = [str(n).strip() for n in names or []]
+    if not any(names):
+        return 0
+    order = list(dict.fromkeys(s["speaker"] for s in segs if s.get("speaker")))
+    if not order:
+        raise ValueError("this transcript has no speaker labels: transcribe the file with --speakers first")
+    if len(names) > len(order):
+        raise ValueError(f"{len(names)} names for {len(order)} speaker(s): {', '.join(order)}")
+    new = {old: name for old, name in zip(order, names) if name}
+    for s in segs:
+        if s.get("speaker") in new:
+            s["speaker"] = new[s["speaker"]]
+    return len(new)
+
+
 def load(json_path: str | Path) -> dict:
     p = Path(json_path).expanduser()
     if not p.is_file():
@@ -119,15 +137,21 @@ def convert_file(
     max_cps: float | None = None,
     min_duration: float | None = None,
     max_duration: float | None = None,
+    speaker_names: list[str] | None = None,
 ) -> dict:
     """Write subtitle files from a babelscribe JSON. Returns {"files", "segments", "retimed"}.
 
     out is the output base path (default: next to the JSON, talk.json -> talk.srt). Text edited in the JSON is
-    used as it is; `retimed` counts the segments whose word timings were rebuilt for it."""
+    used as it is; `retimed` counts the segments whose word timings were rebuilt for it. speaker_names: see
+    rename_speakers; the names are also saved in the JSON, so later conversions and translations keep them."""
     src = Path(json_path).expanduser()
     data = load(src)
     segs = [s for s in data["segments"] if str(s["text"]).strip()]
     retimed = sum(retime_words(s) for s in segs)
+    if rename_speakers(segs, speaker_names):
+        new = src.with_name(src.name + ".new")            # never leave half a transcript behind
+        new.write_text(json.dumps({**data, "segments": segs}, ensure_ascii=False, indent=1), encoding="utf-8")
+        new.replace(src)
     base = Path(out).expanduser() if out else src.with_suffix("")
     base.parent.mkdir(parents=True, exist_ok=True)
     files = writers.write(segs, base, formats or ["srt"], data.get("meta") or {}, max_line_chars=max_line_chars,

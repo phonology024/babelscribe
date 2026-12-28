@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accurateNote, burning, commandLine, DEFAULT_OPTIONS, engineArgs, exited, formatLeft, memoryNote, newRun, overall, parseEvent, parseFit, secondsLeft, stagesFor, step, type Run } from "./engine";
+import { accurateNote, burning, commandLine, DEFAULT_OPTIONS, engineArgs, exited, formatLeft, memoryNote, namesArgs, newRun, overall, parseEvent, parseFit, secondsLeft, stagesFor, step, type Run } from "./engine";
 
 const path = "C:\\Users\\you\\My Videos\\talk.mp4";
 
@@ -12,6 +12,15 @@ describe("engineArgs", () => {
       formats: { srt: true, vtt: true, txt: false } };
     expect(engineArgs(path, o)).toEqual([path, "-l", "th", "--accurate", "-f", "srt,vtt", "--prompt",
       "Kennedy, Eisenhower", "--progress-json"]);
+  });
+  it("asks for speaker labels, with the number of people when it was chosen", () => {
+    expect(engineArgs(path, { ...DEFAULT_OPTIONS, speakers: 0 })).toEqual([path, "-f", "srt,txt", "--speakers", "--progress-json"]);
+    expect(engineArgs(path, { ...DEFAULT_OPTIONS, speakers: 3 })).toEqual([path, "-f", "srt,txt", "--speakers", "3", "--progress-json"]);
+  });
+  it("puts names on the speakers through the .json of the run", () => {
+    expect(namesArgs(["C:\\a\\talk.srt"], DEFAULT_OPTIONS, ["Anna"])).toBeNull();
+    expect(namesArgs(["C:\\a\\talk.srt", "C:\\a\\talk.json"], DEFAULT_OPTIONS, ["", " Smith, Ben "])).toEqual(
+      ["convert", "C:\\a\\talk.json", "-f", "srt,txt", "--speaker-names=,Smith  Ben"]);
   });
   it("shows the same run as a command line, quoted where needed", () => {
     expect(commandLine(path, { ...DEFAULT_OPTIONS, prompt: 'say "hi"' })).toBe(

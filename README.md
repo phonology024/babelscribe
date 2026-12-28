@@ -47,6 +47,7 @@ babelscribe interview.mp4                 # auto-detects language, picks your be
 babelscribe talk.mp4 -f srt,vtt,txt,json  # all formats
 babelscribe ./recordings -o ./subs --skip-existing   # a whole folder; leave files that are already done
 babelscribe talk.mp4 -l th --accurate     # slower, fewest errors (best model per language)
+babelscribe interview.mp3 --speakers       # who spoke when: "Speaker 1: ...", "Speaker 2: ..."
 babelscribe clip.mp4 --burn --style shorts   # also clip.subbed.mp4: the video with the captions drawn on
 ```
 All options, Python, translation, burn-in and re-export:
@@ -149,7 +150,8 @@ Python packages. Optional translation (`--translate-to`) sends subtitle text onl
 pass `--allow-remote`. Full policy: [docs/privacy.md](https://github.com/phonology024/babelscribe/blob/main/docs/privacy.md).
 
 ## Credits & licence
-MIT. Built on [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and OpenAI Whisper models (MIT).
+MIT. Built on [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and OpenAI Whisper models (MIT). Speaker labels:
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) with models by pyannote (MIT) and 3D-Speaker (Apache-2.0).
 Fine-tunes belong to their authors: [Pathumma Whisper](https://huggingface.co/nectec/Pathumma-whisper-th-large-v3) by NECTEC,
 [Thonburian Whisper](https://huggingface.co/biodatlab/whisper-th-large-v3-combined) by biodatlab,
 [whisper-hindi-large-v2](https://huggingface.co/vasista22/whisper-hindi-large-v2) by vasista22 (Speech Lab, IIT Madras).

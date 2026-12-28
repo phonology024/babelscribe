@@ -155,6 +155,38 @@ def _subtitle_cues(
     return cues
 
 
+def with_speakers(segs: list[dict]) -> list[dict]:
+    """Segments that carry a "speaker" (--speakers), with "Speaker 1: " put before the text where the speaker changes.
+    It becomes part of the first word, so wrapping, cutting and karaoke timing need no special case."""
+    out, last = [], None
+    for s in segs:
+        who = str(s.get("speaker") or "").strip()
+        if who and who != last:
+            words = [list(w) for w in s.get("words") or []]
+            if words:
+                words[0][0] = f"{who}: {words[0][0].lstrip()}"
+            s = {**s, "text": f"{who}: {s['text'].strip()}", **({"words": words} if words else {})}
+        last = who or last
+        out.append(s)
+    return out
+
+
+def transcript(segs: list[dict]) -> str:
+    """The plain text: one line per segment, or, with speakers, one paragraph per turn ("Speaker 1: ...")."""
+    if not any(s.get("speaker") for s in segs):
+        return "\n".join(s["text"] for s in segs)
+    turns: list[list[str]] = []
+    last = None
+    for s in segs:
+        who = str(s.get("speaker") or "").strip()
+        if not turns or (who and who != last):
+            turns.append([f"{who}: {s['text'].strip()}" if who else s["text"].strip()])
+        else:
+            turns[-1].append(s["text"].strip())
+        last = who or last
+    return "\n\n".join(" ".join(t) for t in turns)
+
+
 def _cue_from_lines(cue_lines: list[list]) -> dict:
     return {
         "start": cue_lines[0][0][1],
@@ -254,7 +286,8 @@ def write(
         else _default_max_line_chars(meta)
     )
 
-    subtitle_segs = _reading_rules(_subtitle_cues(segs, line_limit, max_lines), **rules)
+    timed = with_speakers(segs)
+    subtitle_segs = _reading_rules(_subtitle_cues(timed, line_limit, max_lines), **rules)
 
     for f in formats:
         # Append the extension instead of replacing it: Path("meeting.v2").with_suffix(".srt")
@@ -285,7 +318,7 @@ def write(
 
         elif f == "txt":
             p.write_text(
-                "\n".join(s["text"] for s in segs) + "\n",
+                transcript(segs) + "\n",
                 encoding="utf-8",
             )
 
@@ -300,7 +333,7 @@ def write(
             )
 
         elif f == "ass":
-            karaoke = _reading_rules(_subtitle_cues(segs, min(line_limit, ASS_MAX_LINE_CHARS), max_lines), **rules)
+            karaoke = _reading_rules(_subtitle_cues(timed, min(line_limit, ASS_MAX_LINE_CHARS), max_lines), **rules)
             p.write_text(
                 ASS_HEADER
                 + "".join(

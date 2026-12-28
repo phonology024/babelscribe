@@ -6,6 +6,7 @@ Vulkan, NVIDIA via CUDA, Apple via Metal) or the CPU.
   babelscribe vo.wav -l th --text-model thai-thonburian   # hybrid: Thai fine-tune text + turbo timing
   babelscribe talk.mp4 --accurate              # slower, fewest errors: large-v3 + beam search, or the best fine-tune
   babelscribe talk.mp4 --prompt "Pitakpong, babelscribe"   # bias spelling of names and terms
+  babelscribe interview.mp3 --speakers 2       # who spoke when: "Speaker 1: ...", "Speaker 2: ..."
   babelscribe mcp                              # MCP server for AI apps (Claude, Codex, Gemini CLI, ...)
   babelscribe convert talk.json -f srt,ass --max-line-chars 20   # re-wrap / re-export from the JSON, no transcription
   babelscribe clip.mp4 --burn --style shorts   # also write clip.subbed.mp4: the video with the captions drawn on
@@ -62,7 +63,12 @@ def convert_main(argv: list[str]) -> None:
     ap.add_argument("--max-cps", type=float, help="reading speed: keep a fast subtitle up longer (e.g. 17)")
     ap.add_argument("--min-duration", type=float, help="seconds a subtitle stays up at least (e.g. 1.0)")
     ap.add_argument("--max-duration", type=float, help="seconds a subtitle stays up at most; longer ones are cut (e.g. 7)")
-    a = ap.parse_args(argv)
+    ap.add_argument("--speaker-names", metavar="NAMES", help='names for the speakers of a transcript made with '
+                    '--speakers, in the order they first speak: "Anna,Ben" (saved in the JSON too)')
+    # the desktop app adds this to everything it runs; there is nothing here to stop
+    a = ap.parse_args([x for x in argv if x != "--exit-when-stdin-closes"])
+    if a.speaker_names and len(a.json) > 1:
+        raise SystemExit("--speaker-names belongs to one transcript; convert one JSON at a time with it")
     if a.out and len(a.json) > 1:
         raise SystemExit("-o names one output; convert one JSON at a time with it")
     for path in a.json:
@@ -70,11 +76,19 @@ def convert_main(argv: list[str]) -> None:
             r = convert.convert_file(
                 path, [f.strip() for f in a.formats.split(",") if f.strip()], out=a.out,
                 max_line_chars=a.max_line_chars, max_lines=a.max_lines, max_cps=a.max_cps,
-                min_duration=a.min_duration, max_duration=a.max_duration)
+                min_duration=a.min_duration, max_duration=a.max_duration,
+                speaker_names=a.speaker_names.split(",") if a.speaker_names else None)
         except (FileNotFoundError, ValueError) as e:
             raise SystemExit(str(e))
         edited = f" ({r['retimed']} with edited text)" if r["retimed"] else ""
         print(f"{r['segments']} segments{edited} -> " + ", ".join(r["files"]))
+
+
+def _speakers(value: str) -> int:
+    if not value.isdigit() or not 1 <= int(value) <= 20:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a number of people (1 to 20). To let babelscribe find out, "
+                                         f"put --speakers after the file")
+    return int(value)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -137,6 +151,9 @@ def main(argv: list[str] | None = None) -> None:
                     help="slower but fewest errors: large-v3 with beam search, or the language's best fine-tune (hybrid)")
     ap.add_argument("--prompt", help='names and terms to spell correctly, e.g. --prompt "Pitakpong, babelscribe" (whisper initial prompt)')
     ap.add_argument("--translate", action="store_true", help="translate the speech to English (uses large-v3; not with --text-model)")
+    ap.add_argument("--speakers", nargs="?", const=True, default=False, type=_speakers, metavar="N",
+                    help="label who spoke when (Speaker 1, Speaker 2, ...). Give the number of people when you know it: "
+                         "--speakers 2. The first run downloads about 65 MB")
     ap.add_argument("-f", "--formats", default="srt,json", help="comma list: srt,vtt,txt,json,ass")
     ap.add_argument(
         "--max-line-chars",
@@ -250,6 +267,7 @@ def _run(a: argparse.Namespace, emit=None) -> None:
         max_line_chars=a.max_line_chars,
         prompt=a.prompt,
         translate=a.translate,
+        speakers=a.speakers,
     )
     if emit:
         options["log"] = lambda message: emit("log", message=str(message))
@@ -264,6 +282,8 @@ def _run(a: argparse.Namespace, emit=None) -> None:
         if "json" not in formats:
             formats.append("json")       # the word timings: what the karaoke and shorts looks are drawn from
 
+    if a.speakers and "json" not in formats:
+        formats.append("json")           # what names are put on the speakers in (convert --speaker-names)
     if a.translate_to:
         if "json" not in formats:
             formats.append("json")       # the translation is made from the saved segments

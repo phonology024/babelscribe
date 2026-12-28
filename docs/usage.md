@@ -14,6 +14,8 @@ Vulkan SDK yourself. babelscribe downloads a prebuilt `whisper-cli` for your sys
 | NVIDIA on Linux (alternative) | CUDA | `linux-x64-cuda` (`--flavor cuda`) |
 | AMD / NVIDIA / Intel GPU on Linux | Vulkan | `linux-x64-vulkan` |
 | Apple Silicon | Metal | `macos-arm64-metal` |
+| Intel Mac | CPU | `macos-x64-cpu` (chosen by itself) |
+| Linux on arm64 (Raspberry Pi 5, ARM servers) | CPU | `linux-arm64-cpu` (chosen by itself) |
 | No usable GPU | CPU | `*-cpu` (`--flavor cpu`; chosen by itself where the Vulkan library is missing) |
 
 ## Features
@@ -23,7 +25,8 @@ Vulkan SDK yourself. babelscribe downloads a prebuilt `whisper-cli` for your sys
 - **Long files that don't loop** — runs whisper with `--max-context 0`, which stops the classic "same sentence repeated forever" hallucination on long recordings.
 - **Hybrid mode for better spelling in your language** — community fine-tunes (e.g. Thai *Thonburian Whisper*) spell far better but often lose timestamps. `--text-model` takes the text from the fine-tune and the timing from `large-v3-turbo`, aligned character by character (works for languages without spaces), cut only at word boundaries, with the timing model filling any words the fine-tune skipped.
 - **`--accurate`** — slower, fewest errors: large-v3 with beam search, or for Thai and Hindi the best community fine-tune (hybrid). Chosen per language from the [FLEURS benchmark](benchmarks.md#benchmark-16-languages-on-fleurs). The Thai and Hindi fine-tunes are downloaded ready to use (1.7 GB each) the first time `--accurate` needs one, and checked against a pinned SHA-256: there is nothing extra to install, also in the desktop app and the Claude Desktop bundle. When the download is not possible but large-v3 can be used (it is already on your computer, or the file is gone from the server), `--accurate` uses large-v3, which is less accurate for those two, and says so; otherwise it stops, and the next run continues the download. A model you converted with an earlier version is used as it is. Authors, changes and licence (Apache-2.0): [model credits and licences](model-notices.md).
-- **Custom vocabulary** — `--prompt "Pitakpong, babelscribe"` gives whisper an initial prompt that biases the spelling of names and jargon. In the MCP `transcribe` tool the same thing is the `vocabulary` argument. While a prompt is set, `--max-context 0` is not passed (whisper.cpp ignores the prompt otherwise).
+- **Custom vocabulary** — `--prompt "Pitakpong, babelscribe"` gives whisper an initial prompt that biases the spelling of names and jargon. In the MCP `transcribe` tool the same thing is the `vocabulary` argument. While a prompt is set, `--max-context 0` is not passed (whisper.cpp ignores the prompt otherwise). On Windows, write it in English letters: whisper-cli cannot read a prompt in Thai, Chinese and other scripts there.
+- **Who spoke when** — `--speakers` labels the speakers of an interview, meeting or podcast: [below](#who-spoke-when).
 - **Translate to English** — `--translate` writes the transcript translated to English (whisper's translate task, any source language). It uses `large-v3` because turbo was not trained to translate, and cannot be combined with `--text-model`. In the MCP `transcribe` tool it is the `translate` argument.
 - **Progress** — in a terminal the CLI draws a progress bar per file (`--no-progress` turns it off; it is never drawn into a pipe or a log). MCP clients get a notification every 5 seconds with the real percentage (`progress` of `total` 100 for one file; files done plus the fraction of the current one for a folder). From Python: `transcribe_file(..., progress=callback)`, called with 0 to 100. For a program that runs the command, `--progress-json` prints one JSON object per line on stdout instead (`progress`, `log`, then `done` with the files written, or `error`); everything else goes to stderr. `--exit-when-stdin-closes` is for a program that keeps babelscribe's standard input open (and never writes to it): when that program ends, however it ends, babelscribe stops whisper-cli and ffmpeg and exits. The desktop app uses it, so killing the app never leaves a transcription running on the GPU.
 - **Outputs** — `srt`, `vtt`, `txt`, `json` (segments with token timings), `ass` (karaoke: each word highlights
@@ -40,6 +43,7 @@ babelscribe podcast.mp3 -l en -m large-v3          # pick language and model
 babelscribe talk.mp4 -l hi --accurate              # slower, fewest errors (best model per language)
 babelscribe vo.wav -l th --text-model thai-thonburian   # hybrid: pick a Thai fine-tune yourself
 babelscribe talk.mp4 --prompt "Pitakpong, babelscribe"   # bias the spelling of names and terms
+babelscribe interview.mp3 --speakers 2             # "Speaker 1: ...", "Speaker 2: ..."
 babelscribe talk.mp4 --translate                   # subtitles translated to English
 babelscribe talk.mp4 --translate-to th             # also talk.th.srt: any language, through your local LLM
 babelscribe convert talk.json -f srt,ass --max-line-chars 20   # re-wrap / re-export, no transcription
@@ -63,6 +67,26 @@ babelscribe convert talk.json -f srt,vtt,ass     # every format gets the correct
 for: `--max-duration 7` (cut subtitles that stay up longer), `--min-duration 1` and `--max-cps 17` (keep short or
 fast subtitles up longer, never into the next one). In MCP it is the `convert_subtitles` tool, which is why the
 MCP tools now write a `.json` by default.
+
+<a id="who-spoke-when"></a>
+**Who spoke when.** For interviews, meetings and podcasts:
+```bash
+babelscribe interview.mp3 --speakers                  # finds out how many people speak
+babelscribe interview.mp3 --speakers 2                # you know there are two: fewer mistakes
+babelscribe convert interview.json -f srt,txt --speaker-names "Anna,Ben"   # names, in the order they first speak
+```
+`srt`, `vtt` and `ass` say `Speaker 1:` where the speaker changes, `txt` becomes one paragraph per turn, and every
+segment of the `json` gets a `speaker`. A sentence in which the speaker changes is cut there. The names are saved in the
+JSON, so later exports, translations and burned-in subtitles have them too; the same name twice makes one person of two
+labels. The first run downloads the speaker program and its two models (about 65 MB). They run on the CPU, on every
+system, and nothing leaves your computer.
+
+Telling the number helps when two to four people speak. With more, let it find out.
+
+Labels say "the same voice", not who it is, and they are not always right: most of all where people talk at once, or
+sound alike, or say only a word. Numbers from real meetings and shows: [speaker-diarization.md](speaker-diarization.md).
+In MCP it is `speakers` and `speaker_count` on `transcribe`, and `speaker_names` on `convert_subtitles`; in the desktop
+app, *Label the speakers*. From Python: `transcribe_file(..., speakers=True)`, or `speakers=2`.
 
 **Translate into any language, with your own LLM.** `--translate` is whisper's own translator and only writes
 English. For any other direction (English to Thai, Japanese to Spanish, ...) babelscribe can hand the finished
@@ -154,14 +178,23 @@ The MCP tools use the `turbo` model (1.6 GB), or a smaller one when the computer
 (see [memory.md](memory.md)). To choose yourself, set `BABELSCRIBE_MODEL` in the server's environment, e.g.
 `"env": {"BABELSCRIBE_MODEL": "small"}` in the JSON above.
 
-## Docker
-No Python, ffmpeg or whisper.cpp on the host — the image has them, and the model is cached in a volume. There is no
-published image yet, so build it from a checkout, then run it on the folder that holds your media:
+## Homebrew (macOS and Linux)
+The repository is its own tap. The first install builds some dependencies and takes a few minutes:
 ```bash
-docker build -t babelscribe -f docker/Dockerfile .
-docker run --rm -v "$PWD:/media" -v babelscribe-models:/models babelscribe talk.mp4   # writes talk.srt next to the input
+brew tap phonology024/babelscribe https://github.com/phonology024/babelscribe
+brew trust phonology024/babelscribe      # current Homebrew asks for this for a tap of your own
+brew install phonology024/babelscribe/babelscribe
 ```
-CPU by default, linux/amd64; a Vulkan image for GPU hosts is one `--build-arg` away. Details: [docker/README.md](../docker/README.md).
+How it is tested: [packaging/homebrew/README.md](../packaging/homebrew/README.md).
+
+## Docker
+No Python, ffmpeg or whisper.cpp on the host — the image has them, and the model is cached in a volume. Run it on the
+folder that holds your media:
+```bash
+docker run --rm -v "$PWD:/media" -v babelscribe-models:/models ghcr.io/phonology024/babelscribe talk.mp4   # writes talk.srt next to the input
+```
+CPU by default, for linux/amd64 and arm64. For AMD and Intel GPUs on Linux there is a Vulkan image. Both, and building them yourself:
+[docker/README.md](../docker/README.md).
 
 ## Prebuilt binaries
 `.github/workflows/build-binaries.yml` builds `whisper-cli` + `whisper-quantize` for every row of the table in [How it works](#how-it-works) and attaches

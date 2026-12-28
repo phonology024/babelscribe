@@ -1,4 +1,5 @@
 import json
+import os
 import unicodedata
 from pathlib import Path
 
@@ -27,13 +28,57 @@ def test_each_mac_gets_the_build_made_for_it_by_default(monkeypatch):
 def test_asset_name_refuses_a_platform_that_was_never_built(monkeypatch):
     """Linux arm64 and Intel macOS got a bare HTTP 404 from a name nothing was published under."""
     import pytest
+    monkeypatch.setattr(backend.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(backend.platform, "machine", lambda: "ARM64")
+    with pytest.raises(SystemExit) as e:
+        backend.asset_name()
+    msg = str(e.value)
+    assert "no prebuilt whisper-cli for windows-arm64-cpu" in msg
+    assert "--bin" in msg, "say how to work around it, not just that it failed"
+
+
+@pytest.mark.parametrize("library_missing", [True, False])
+def test_arm64_linux_gets_its_cpu_build_with_nothing_said_about_vulkan(monkeypatch, capsys, library_missing):
+    """There is no Vulkan build for it: the CPU build is its own, with or without the Vulkan library, and is never
+    treated as a stand-in that a later run should replace."""
     monkeypatch.setattr(backend.platform, "system", lambda: "Linux")
     monkeypatch.setattr(backend.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(backend, "vulkan_loader_missing", lambda: library_missing)
+    assert backend.asset_name() == "whisper-cli-linux-arm64-cpu.zip"
+    assert backend.default_gpu_build() is None
+    assert capsys.readouterr().err == ""
+    for asked in ("vulkan", "cuda"):
+        with pytest.raises(SystemExit) as e:
+            backend.asset_name(asked)
+        assert f"no prebuilt whisper-cli for linux-arm64-{asked}" in str(e.value)
+
+
+def test_a_system_with_no_build_is_told_so(monkeypatch):
+    monkeypatch.setattr(backend.platform, "system", lambda: "FreeBSD")
+    monkeypatch.setattr(backend.platform, "machine", lambda: "amd64")
+    assert backend.default_gpu_build() is None
     with pytest.raises(SystemExit) as e:
-        backend.asset_name("cpu")
-    msg = str(e.value)
-    assert "no prebuilt whisper-cli for linux-arm64-cpu" in msg
-    assert "--bin" in msg, "say how to work around it, not just that it failed"
+        backend.asset_name()
+    assert "no prebuilt whisper-cli for freebsd-x64-cpu" in str(e.value)
+
+
+def test_a_cpu_build_cached_on_arm64_linux_is_kept(monkeypatch, tmp_path):
+    monkeypatch.setattr(backend.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(backend.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(backend, "vulkan_loader_missing", lambda: False)
+    monkeypatch.setattr(backend, "CACHE", tmp_path)
+    build = tmp_path / "bin" / "whisper-cli-linux-arm64-cpu"
+    build.mkdir(parents=True)
+    (build / backend.RECEIPT).write_text('{"stand_in": true}', encoding="utf-8")   # even a receipt that says so
+    assert backend._stands_in_for_the_gpu_build(build / backend.EXE) is False
+
+
+def test_a_mirror_is_still_asked_for_a_vulkan_build_on_arm64_linux(monkeypatch):
+    monkeypatch.setattr(backend.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(backend.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(backend, "vulkan_loader_missing", lambda: False)
+    monkeypatch.setattr(backend, "RELEASES", "https://mirror.example/builds")
+    assert backend.asset_name() == "whisper-cli-linux-arm64-vulkan.zip"
 
 
 def test_asset_name_matches_the_assets_the_release_actually_publishes(monkeypatch):
@@ -41,9 +86,9 @@ def test_asset_name_matches_the_assets_the_release_actually_publishes(monkeypatc
     published = {"whisper-cli-linux-x64-cpu.zip", "whisper-cli-linux-x64-cuda.zip",
                  "whisper-cli-linux-x64-vulkan.zip", "whisper-cli-macos-arm64-metal.zip",
                  "whisper-cli-windows-x64-cpu.zip", "whisper-cli-windows-x64-vulkan.zip",
-                 "whisper-cli-macos-x64-cpu.zip"}
+                 "whisper-cli-macos-x64-cpu.zip", "whisper-cli-linux-arm64-cpu.zip"}
     made = set()
-    for system, machines in (("Windows", ["AMD64"]), ("Linux", ["x86_64"]), ("Darwin", ["arm64", "x86_64"])):
+    for system, machines in (("Windows", ["AMD64"]), ("Linux", ["x86_64", "aarch64"]), ("Darwin", ["arm64", "x86_64"])):
         for machine in machines:
             monkeypatch.setattr(backend.platform, "system", lambda s=system: s)
             monkeypatch.setattr(backend.platform, "machine", lambda m=machine: m)
@@ -877,3 +922,44 @@ def test_batch_runs_setup_once_for_all_files(tmp_path, monkeypatch):
     api.transcribe_file(tmp_path / "a.wav", lang="en", formats=["srt"], log=lambda m: None)
     assert len(probes) == 2 and api._shared is None
 
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has code pages")
+@pytest.mark.parametrize("linked", [True, False])
+@pytest.mark.parametrize("call", ["run", "detected_language", "text_pass", "probe_devices"])
+def test_a_user_name_in_thai_or_chinese_does_not_reach_whisper_cli(monkeypatch, tmp_path, call, linked):
+    """It cannot open such paths: "input file not found" for the audio, a crash for the model."""
+    import json, subprocess, tempfile
+    from babelscribe import backend, hybrid, transcribe
+    home = tmp_path / "\u0e2a\u0e21\u0e0a\u0e32\u0e22 \u5c0f\u660e"
+    (home / "temp").mkdir(parents=True)
+    model = home / "ggml-tiny.bin"
+    model.write_bytes(b"model")
+    monkeypatch.setattr(tempfile, "tempdir", str(home / "temp"))
+    for module in (transcribe, hybrid):
+        monkeypatch.setattr(module, "to_wav16k", lambda src, dst, *a, **k: Path(dst).write_bytes(b"wav"))
+    if not linked:
+        def no_links(*a, **k):
+            raise OSError("another drive")
+        monkeypatch.setattr(transcribe.os, "link", no_links)
+    ran = []
+
+    def fake_run(cmd, *a, cwd=None, **k):
+        ran.append(cmd)
+        assert all(c.isascii() for c in cmd[1:]), cmd
+        assert (Path(cwd) / cmd[cmd.index("-m") + 1]).read_bytes() == b"model"
+        wav = cmd[cmd.index("-f") + 1]
+        assert (Path(cwd) / wav).is_file()
+        out = cmd[cmd.index("-of") + 1] if "-of" in cmd else wav
+        (Path(cwd) / (out + ".json")).write_text(json.dumps({"transcription": []}), encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, "", "auto-detected language: th")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    exe, media = home / "whisper-cli.exe", home / "a.mp4"
+    if call == "run":
+        assert transcribe.run(exe, model, media) == []
+    elif call == "detected_language":
+        assert transcribe.detected_language(exe, model, media) == "th"
+    elif call == "text_pass":
+        assert hybrid.text_pass(exe, model, media, [(0.0, 1.0, [])], "th", 0, None) == [""]
+    else:
+        assert backend.probe_devices(exe, model)[0]["backend"] == "cpu"
+    assert len(ran) == 1 and model.read_bytes() == b"model"

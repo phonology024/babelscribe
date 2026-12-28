@@ -78,7 +78,7 @@ def build():
         "this computer: if the user only names or describes a file, call find_media first. Subtitles (.srt) and text "
         "(.txt) are written next to the media file unless output_dir is given, plus a .json with the word timings: "
         "to fix names or change the line width afterwards, edit the text in that .json and call convert_subtitles "
-        "instead of transcribing again. burn_subtitles draws the subtitles onto a copy of a video (for TikTok, Reels, "
+        "instead of transcribing again. For an interview, meeting or podcast, speakers=true labels who spoke when. burn_subtitles draws the subtitles onto a copy of a video (for TikTok, Reels, "
         "Shorts). Use accurate=true when the user wants "
         "the fewest mistakes (slower). For Thai and Hindi it uses a fine-tune; if that cannot be downloaded it may use "
         "large-v3, and the result then says so in accurate_note: tell the user. The first run downloads the model "
@@ -126,7 +126,8 @@ def build():
         read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True))
     async def transcribe(file_path: str, language: str = "auto", accurate: bool = False, formats: str = "srt,txt,json",
                          output_dir: str = "", vocabulary: str = "",
-                         translate: bool = False, translate_to: str = "", ctx: Context | None = None) -> dict:
+                         translate: bool = False, translate_to: str = "", speakers: bool = False,
+                         speaker_count: int = 0, ctx: Context | None = None) -> dict:
         """Transcribe a local audio or video file into subtitles / text.
 
         file_path: absolute path to the media file (mp4, mkv, mov, mp3, wav, m4a, ...).
@@ -142,6 +143,11 @@ def build():
         translate_to: a language code (th, ja, es, ...) = also write NAME.<code>.srt, translated by the LLM running
             on the user's computer (Ollama, LM Studio, llama-server). Empty = no translation. Without a local LLM
             the transcription is still returned, with a note; you can then translate the text yourself.
+        speakers: true = label who spoke when ("Speaker 1: ..."), for interviews, meetings and podcasts. Slower; the
+            first time it downloads ~65 MB. Labels can be wrong where people talk at once or sound alike.
+        speaker_count: how many people speak, if the user said so or it is clear (helps with 2 to 4
+            people); 0 = find out.
+            To put real names on the speakers afterwards, call convert_subtitles with speaker_names.
         Returns the files written, detected language, device used, and the transcript text."""
         src = Path(file_path).expanduser()
         out = Path(output_dir).expanduser() / src.stem if output_dir else None
@@ -152,7 +158,7 @@ def build():
             fmts.append("json")
         result = await _run(ctx, lambda log, pct: api.transcribe_file(
             src, language, accurate=accurate, formats=fmts, out=out, log=log, prompt=vocabulary, translate=translate,
-            progress=pct))
+            progress=pct, speakers=speaker_count or speakers))
         if translate_to and not isinstance(result, BaseException):
             from . import llm_translate
             saved = next(f for f in result["files"] if f.endswith(".json"))
@@ -180,7 +186,7 @@ def build():
         read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True))
     async def transcribe_folder(folder: str, language: str = "auto", accurate: bool = False,
                                 formats: str = "srt,txt,json", output_dir: str = "", vocabulary: str = "",
-                                translate: bool = False, recursive: bool = False,
+                                translate: bool = False, recursive: bool = False, speakers: bool = False,
                                 ctx: Context | None = None) -> dict:
         """Transcribe every audio and video file in a folder, one at a time.
 
@@ -194,6 +200,7 @@ def build():
         vocabulary: names and terms to spell correctly, e.g. "Pitakpong, babelscribe"; empty = none.
         translate: true = write every transcript translated to English (uses large-v3; much slower).
         recursive: true = also transcribe media in sub-folders.
+        speakers: true = label who spoke when in every file ("Speaker 1: ..."); slower.
         Returns the counts plus one entry per file (path, files written, language, seconds) — a failure is
         reported in its own entry and the batch continues with the next file. Two files that would write the
         same subtitle name (talk.mp4 and talk.mp3) keep their full name: talk.mp4.srt, talk.mp3.srt."""
@@ -212,14 +219,14 @@ def build():
                 await _report_progress(ctx, i - 1, len(media), f"transcribing {tag}")
                 r = await _run(ctx, lambda log, pct: api.transcribe_file(
                     src, language, accurate=accurate, formats=fmts, out=bases[src], log=log, prompt=vocabulary,
-                    translate=translate, progress=pct), progress=i - 1, total=len(media), prefix=f"{tag}: ")
+                    translate=translate, progress=pct, speakers=speakers), progress=i - 1, total=len(media), prefix=f"{tag}: ")
                 if isinstance(r, BaseException):   # keep going: one bad file must not lose the rest of the batch.
                     # SystemExit counts too: a bad format or unknown model is how the CLI paths report a problem.
                     results.append({"path": str(src), "ok": False, "error": f"{type(r).__name__}: {r}"})
                     continue
                 results.append({"path": str(src), "ok": True, "files": r["files"], "language": r["lang"],
                                 "segments": r["segments"], "seconds": r["seconds"],
-                                **({"accurate_note": r["accurate_note"]} if "accurate_note" in r else {})})
+                                **{k: r[k] for k in ("accurate_note", "speakers", "speakers_note") if k in r}})
         await _report_progress(ctx, len(media), len(media), f"{len(media)} file(s) done")
 
         ok = [r for r in results if r["ok"]]
@@ -228,7 +235,8 @@ def build():
 
     @srv.tool(title="Re-export subtitles from a transcript JSON", annotations=ToolAnnotations(
         read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
-    def convert_subtitles(json_path: str, formats: str = "srt", max_line_chars: int = 0, output_dir: str = "") -> dict:
+    def convert_subtitles(json_path: str, formats: str = "srt", max_line_chars: int = 0, output_dir: str = "",
+                          speaker_names: str = "") -> dict:
         """Write subtitle files again from a babelscribe .json, without transcribing again (instant, no GPU).
 
         Use it to change the line width or add a format, or after correcting names and words: edit the "text"
@@ -237,12 +245,16 @@ def build():
         formats: comma list from srt, vtt, txt, json, ass.
         max_line_chars: maximum characters per subtitle line; 0 = the default for the language.
         output_dir: folder for the output files; empty = next to the JSON.
+        speaker_names: names for a transcript made with speakers=true, in the order they first speak, e.g.
+            "Anna, Ben" for Speaker 1 and Speaker 2 (leave one empty to keep it: ", Ben"). Saved in the JSON too.
+            Use names the user gave or that people say in the transcript; do not guess.
         Returns the files written, the number of segments, and how many had edited text."""
         from . import convert
         src = Path(json_path).expanduser()
         out = Path(output_dir).expanduser() / src.with_suffix("").name if output_dir else None
         return _no_exit(lambda: convert.convert_file(
-            src, [f.strip() for f in formats.split(",") if f.strip()], out=out, max_line_chars=max_line_chars or None))
+            src, [f.strip() for f in formats.split(",") if f.strip()], out=out,
+            max_line_chars=max_line_chars or None, speaker_names=speaker_names.split(",") if speaker_names else None))
 
     # translate_subtitles writes new NAME.<lang>.* files; the text goes to an LLM on this computer only (see below)
     @srv.tool(title="Translate subtitles with a local LLM", annotations=ToolAnnotations(

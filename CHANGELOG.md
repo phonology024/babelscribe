@@ -7,6 +7,30 @@ section into the release's section.
 
 ## [Unreleased]
 
+### Added
+- Speaker labels: `--speakers` writes who spoke when, `Speaker 1:`, `Speaker 2:` ..., in every format, on every system,
+  with nothing extra to install (about 65 MB downloaded the first time). If two to four people speak, say how many
+  (`--speakers 2`): fewer mistakes. `babelscribe convert talk.json --speaker-names "Anna,Ben"` puts names in. In MCP:
+  `speakers`, `speaker_count` and `speaker_names`; in the desktop app: *Label the speakers* and *Who is who* (#51). How
+  often the labels are right: `docs/speaker-diarization.md`.
+- Linux on arm64 (Raspberry Pi 5, ARM servers): babelscribe now downloads the prebuilt `whisper-cli` (CPU) by
+  itself, and the Docker image is also built for `linux/arm64` (#56).
+- A Vulkan variant of the Docker image (`:vulkan`, linux/amd64) for AMD and Intel GPUs on Linux, published with the
+  version tags. Nobody has run it on a real card yet (#12).
+- A conda-forge recipe in `packaging/conda-forge` (not submitted; babelscribe is not on conda-forge), built and
+  tried in CI (#22).
+
+### Fixed
+- Windows: nothing could be transcribed when the user name (or `BABELSCRIBE_HOME`, or the temporary folder) had letters
+  whisper-cli cannot read in a path, such as a name in Thai or Chinese. It now gets those files under a plain name.
+- Translating with a model on this computer: when a proxy was set (`HTTP_PROXY`, or Windows' proxy settings), the
+  subtitle text could go through the proxy. It now goes straight to the model server, and a local server that redirects
+  to another machine is refused.
+- `burn`, when it failed, deleted a file that was already there under the output's name. The video is now written under
+  another name and only replaces that file when it is finished, and an output that is not a video file is refused.
+- The Vulkan variant of the Docker image had no GPU driver inside, so it could not use a card passed to it. It now
+  holds Mesa's drivers.
+
 ## [0.6.2] - 2026-12-27
 
 ### Added

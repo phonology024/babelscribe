@@ -26,6 +26,9 @@ const THAI = ["วันนี้เราไม่ได้ฉลองชั�
   "อย่าถามว่า ประเทศจะทำอะไร ให้คุณได้", "จงถามว่า คุณจะทำอะไร ให้ประเทศได้"];
 
 function file(path: string): string {
+  if (speakers.length && path.endsWith(".srt") && !/\.th\.srt$/.test(path)) {
+    return LINES.map(([a, b, x], i) => `${i + 1}\n${t(a, ",")} --> ${t(b, ",")}\n${i === 0 ? `${speakers[0]}: ` : i === 5 ? `${speakers[1]}: ` : ""}${x}`).join("\n\n") + "\n";
+  }
   if (/\.th\.srt$/.test(path)) {
     return LINES.map(([a, b], i) => `${i + 1}\n${t(a, ",")} --> ${t(b, ",")}\n${THAI[i]}`).join("\n\n") + "\n";
   }
@@ -36,6 +39,7 @@ function file(path: string): string {
 
 const params = () => new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 let timers: number[] = [];
+let speakers: string[] = []; // the labels of the last fake run with --speakers
 
 // Fake AI apps for `npm run dev`: what `babelscribe connect` would answer, kept in memory (nothing is written anywhere).
 const APPS_MOCK: Record<string, { name: string; installed: boolean; path: string | null; kind: string }> = {
@@ -91,6 +95,12 @@ export const mock: Backend = {
       timers.push(window.setTimeout(() => { onLine("stdout", JSON.stringify(answer)); onExit(0); }, 120));
       return;
     }
+    if (args[0] === "convert") {
+      const names = (args.find((a) => a.startsWith("--speaker-names=")) ?? "=").split("=")[1].split(",");
+      speakers = speakers.map((s, i) => names[i] || s);
+      timers.push(window.setTimeout(() => onExit(0), 150));
+      return;
+    }
     if (args[0] === "models") {
       // ?ram=1.5 pretends this computer has 1.5 GB free, for screenshots of the low-memory notes
       const free = Number(params().get("ram") ?? 16) * 1024;
@@ -110,6 +120,7 @@ export const mock: Backend = {
       return;
     }
     const src = args[0];
+    speakers = args.includes("--speakers") ? ["Speaker 1", "Speaker 2"] : [];
     const formats = (args[args.indexOf("-f") + 1] || "srt").split(",");
     const base = src.replace(/\.[^.\\/]+$/, "");
     const hold = Number(params().get("hold") ?? 101); // ?hold=42 stops the fake run there, for screenshots
@@ -129,9 +140,9 @@ export const mock: Backend = {
       say(ms += 120, ev({ event: "progress", stage, percent: 100 }));
     }
     if (hold <= 100) return;
-    const files = [...formats.map((f) => `${base}.${f}`), ...(target ? [`${base}.${target}.srt`] : []),
+    const files = [...formats.map((f) => `${base}.${f}`), ...(speakers.length ? [`${base}.json`] : []), ...(target ? [`${base}.${target}.srt`] : []),
       ...(args.includes("--burn") ? [`${base}${args.includes("--burn-translated") && target ? `.${target}` : ""}.subbed.mp4`] : [])];
-    say(ms += 200, ev({ event: "done", files, lang: "en", segments: LINES.length, seconds: 6.1, model: "turbo",
+    say(ms += 200, ev({ event: "done", files, lang: "en", segments: LINES.length, seconds: 6.1, ...(speakers.length ? { speakers: 2 } : {}), model: "turbo",
       device: "vulkan GPU 0", text: LINES.map((l) => l[2]).join("\n") }));
     timers.push(window.setTimeout(() => onExit(0), ms + 50));
   },

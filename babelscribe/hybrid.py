@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import align, transcribe
-from .transcribe import prompt_args, to_wav16k
+from .transcribe import prompt_args, to_wav16k, within_reach, work_dir
 
 
 def chunks(time_segs: list[dict], max_len: float = 24.0) -> list[tuple[float, float, list[dict]]]:
@@ -41,16 +41,16 @@ def text_pass(binary: Path, text_model: Path, media: Path, parts: list[tuple[flo
         for i, (a, b, _) in enumerate(parts):
             w = Path(d) / f"c{i:04d}.wav"; to_wav16k(media, w, max(0.0, a - pad), b + pad, tail_silence=1.5); wavs.append(w)
         pa = prompt_args(prompt)   # whisper.cpp ignores --prompt while -mc is 0 (chunks are single windows, so no context loop)
-        cmd = [str(binary), "-m", str(text_model), "-l", lang, "-oj", *([] if pa else ["-mc", "0"]), "-dev", str(device), "-np", *pa]
+        cmd = [str(binary), "-m", within_reach(text_model, d), "-l", lang, "-oj", *([] if pa else ["-mc", "0"]), "-dev", str(device), "-np", *pa]
         if beam:
             cmd += ["-bs", str(beam)]
         for w in wavs:
-            cmd += ["-f", str(w)]
+            cmd += ["-f", within_reach(w, d)]
         if progress and wavs:   # -np silences whisper-cli here, so count the per-chunk JSON files it has written
             transcribe.run_cli(cmd, verbose, tick=lambda: progress(
-                100.0 * sum(Path(str(w) + ".json").exists() for w in wavs) / len(wavs)))
+                100.0 * sum(Path(str(w) + ".json").exists() for w in wavs) / len(wavs)), cwd=work_dir(d))
         else:
-            transcribe.run_cli(cmd, verbose)
+            transcribe.run_cli(cmd, verbose, cwd=work_dir(d))
         texts = []
         for w in wavs:
             j = json.loads(Path(str(w) + ".json").read_text(encoding="utf-8", errors="replace"))

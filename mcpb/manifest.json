@@ -43,7 +43,7 @@
   "tools": [
     {
       "name": "transcribe",
-      "description": "Transcribe a local audio/video file into subtitles (.srt) and text"
+      "description": "Transcribe a local audio/video file into subtitles (.srt) and text, with speaker labels if you like"
     },
     {
       "name": "transcribe_folder",
@@ -51,7 +51,7 @@
     },
     {
       "name": "convert_subtitles",
-      "description": "Re-wrap or re-export subtitles from the saved .json, without transcribing again"
+      "description": "Re-wrap or re-export subtitles from the saved .json, or put names on the speakers, without transcribing again"
     },
     {
       "name": "burn_subtitles",

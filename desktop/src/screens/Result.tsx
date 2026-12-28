@@ -17,14 +17,25 @@ export function Result(props: {
   onNew: () => void;
   onOpen: (path: string) => void;
   onShow: (path: string) => void;
+  onNames: ((names: string[]) => Promise<boolean>) | null; // null: this run has no speakers to name
 }) {
   const { result } = props;
+  const people = result.speakers ?? 0;
+  const [names, setNames] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const saveNames = async () => {
+    if (!props.onNames) return;
+    setSaving(true);
+    await props.onNames(Array.from({ length: people }, (_, i) => names[i] ?? ""));
+    setSaving(false);
+  };
   const [track, setTrack] = useState<"orig" | "tr">("orig");
   const shown = track === "tr" && props.translated ? props.translated : props.cues;
   const n = result.segments ?? props.cues.length;
   const summary = [
     `${n} subtitle${n === 1 ? "" : "s"}`,
     result.lang && `${languageName(result.lang)}${props.detected ? " (detected)" : ""}`,
+    people > 0 && `${people} speaker${people === 1 ? "" : "s"}`,
     result.seconds !== undefined && `took ${Math.round(result.seconds)} s`,
   ].filter(Boolean).join(" · ");
   const first = result.files[0];
@@ -36,6 +47,7 @@ export function Result(props: {
           <p className="text-[12.5px] text-muted-foreground">{summary}</p>
           {/* with auto-detect nobody knew the language before the run, so this may be the first time it is said */}
           {result.accurate_note && <p role="note" className="mt-1 text-[12.5px] [overflow-wrap:anywhere]">{result.accurate_note}</p>}
+          {result.speakers_note && <p role="note" className="mt-1 text-[12.5px] [overflow-wrap:anywhere]">{result.speakers_note}</p>}
         </div>
         <Button variant="outline" size="sm" onClick={props.onNew}>
           <Plus aria-hidden />
@@ -83,6 +95,31 @@ export function Result(props: {
           </div>
         </Card>
 
+        <div className="flex flex-col gap-4">
+        {props.onNames && people > 0 && (
+          <Card className="px-[18px] py-4">
+            <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); saveNames(); }}>
+              <h3>Who is who</h3>
+              {Array.from({ length: people }, (_, i) => (
+                <label key={i} className="flex items-center gap-2">
+                  <span className="w-[72px] shrink-0 text-[12.5px] text-muted-foreground">Speaker {i + 1}</span>
+                  <input
+                    className="input min-w-0 flex-1"
+                    placeholder="Name"
+                    value={names[i] ?? ""}
+                    onChange={(e) => setNames(Array.from({ length: people }, (_, k) => (k === i ? e.target.value : names[k] ?? "")))}
+                  />
+                </label>
+              ))}
+              {(props.translated || result.files.some((f) => f.endsWith(".mp4"))) && (
+                <p className="text-[11.5px] text-muted-foreground">Translated files and the video with captions keep the old labels.</p>
+              )}
+              <Button variant="outline" size="sm" type="submit" className="self-end" disabled={saving || !names.some((n) => n.trim())}>
+                Put the names in
+              </Button>
+            </form>
+          </Card>
+        )}
         <Card className="flex flex-col gap-2 px-[18px] py-4">
           <h3>Files written</h3>
           <ul className="m-0 list-none p-0">
@@ -108,6 +145,7 @@ export function Result(props: {
             </div>
           )}
         </Card>
+        </div>
       </div>
     </div>
   );

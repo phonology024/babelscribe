@@ -45,6 +45,7 @@ PINNED: dict[str, list[str]] = {
         rf"(?m)^PackageVersion: ({V})", rf"/releases/download/v({V})/babelscribe-setup\.exe"],
     "packaging/winget/phonology024.babelscribe.locale.en-US.yaml": [
         rf"(?m)^PackageVersion: ({V})", rf"/releases/tag/v({V})"],
+    "packaging/conda-forge/recipe.yaml": [rf'(?m)^  version: "({V})"'],
     "packaging/aur/.SRCINFO": [rf"pkgver = ({V})", rf"babelscribe-({V})\.tar\.gz::", rf"/babelscribe-({V})\.tar\.gz"],
     "HomebrewFormula/babelscribe.rb": [rf"/babelscribe-({V})\.tar\.gz"],
     "ROADMAP.md": [rf"\*\*PyPI: ({V})\*\*"],
@@ -62,7 +63,7 @@ HISTORY: dict[str, list[str]] = {
     "CHANGELOG.md": ["{v}"],
     "ROADMAP.md": ["| **{v}** |", "({v}+)"],
     "docs/llms-full.txt": ["| **{v}** |", "({v}+)"],
-    "docker/README.md": ["for {v} or earlier", "after {v},"],
+    "docker/README.md": ["for {v} or earlier", "after {v},", "after {v} hold both"],
     "packaging/aur/README.md": ["babelscribe-{v}-1-any.pkg.tar.zst"],
     "packaging/README.md": ["The {v} installer"],
     "docs/desktop-app.md": ["(Installers up to {v} do not"],
@@ -126,6 +127,8 @@ def bump(new: str, today: str | None = None) -> list[str]:
             text = re.sub(r"(?m)^pkgrel=\d+", "pkgrel=1", text)
         if rel == "packaging/aur/.SRCINFO":
             text = re.sub(r"pkgrel = \d+", "pkgrel = 1", text)
+        if rel == "packaging/conda-forge/recipe.yaml":
+            text = re.sub(r"(?m)^  number: \d+", "  number: 0", text)
         if rel in ("ROADMAP.md", "docs/llms-full.txt"):
             text = re.sub(rf"(\*\*PyPI: {re.escape(new)}\*\* )\(\d{{4}}-\d\d-\d\d\)", rf"\g<1>({today})", text)
         if text != before:
@@ -183,6 +186,8 @@ def after_pypi(source: str | None = None) -> list[str]:
             (r'("hash": ")[0-9a-f]{64}(")', rf'\g<1>{wheel["sha256"]}\g<2>', 1)],
         "packaging/aur/PKGBUILD": [(r"(sha256sums=\(')[0-9a-f]{64}('\))", rf"\g<1>{sdist['sha256']}\g<2>", 1)],
         "packaging/aur/.SRCINFO": [(r"(sha256sums = )[0-9a-f]{64}", rf"\g<1>{sdist['sha256']}", 1)],
+        # a new version starts again at build number 0
+        "packaging/conda-forge/recipe.yaml": [(r"(?m)^(  sha256: )[0-9a-f]{64}", rf"\g<1>{sdist['sha256']}", 1)],
         # the formula's own url/sha256 come first; the ones after them belong to the vendored resources
         "HomebrewFormula/babelscribe.rb": [
             (r'(url ")https://files\.pythonhosted\.org/[^"]+(")', rf'\g<1>{sdist["url"]}\g<2>', 1),

@@ -9,11 +9,12 @@ from babelscribe import api, cli
 CLI_FLAGS = {"-l", "--lang", "-m", "--model", "--text-model", "--accurate", "--prompt", "-f", "--formats",
              "-o", "--out", "--device", "--bin", "--flavor", "-v", "--verbose", "--version",
              "-r", "--recursive", "--skip-existing", "--no-progress", "--burn", "--style", "--font",
-             "--translate-to", "--llm", "--llm-model", "--allow-remote", "--burn-translated"}
+             "--translate-to", "--llm", "--llm-model", "--allow-remote", "--burn-translated", "--speakers"}
 TRANSCRIBE_MANY_ARGS = {"inputs", "recursive", "out_dir", "skip_existing", "formats", "log"}
 TRANSCRIBE_FILE_ARGS = {"src", "lang", "model", "text_model", "accurate", "formats", "out", "device", "bin",
-                        "flavor", "verbose", "log", "prompt", "progress"}
-MCP_TRANSCRIBE_ARGS = {"file_path", "language", "accurate", "formats", "output_dir", "vocabulary"}
+                        "flavor", "verbose", "log", "prompt", "progress", "speakers"}
+MCP_TRANSCRIBE_ARGS = {"file_path", "language", "accurate", "formats", "output_dir", "vocabulary",
+                       "speakers", "speaker_count"}
 MCP_TOOLS = {"transcribe", "transcribe_folder", "convert_subtitles", "burn_subtitles", "translate_subtitles",
              "find_media", "list_devices",
              "list_languages_and_models"}

@@ -321,3 +321,43 @@ def test_translating_reports_its_own_progress_in_the_json_events(tmp_path, monke
     cli.main([str(video), "--translate-to", "th", "--progress-json"])
     events = [json.loads(l) for l in capsys.readouterr().out.splitlines() if l.startswith("{")]
     assert [e["percent"] for e in events if e.get("stage") == "translate"] == [10.0, 60.0, 100.0]
+
+
+# ---------------------------------------------------------------- a file that is already there
+
+@pytest.fixture
+def clip(ffmpeg, tmp_path):
+    video = tmp_path / "clip.mp4"
+    subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=c=black:size=320x240:rate=10:duration=1",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video)], check=True, capture_output=True)
+    writers.write([segment("Hello there", 0.2)], tmp_path / "clip", ["srt"], {"lang": "en"})
+    return video
+
+
+def test_an_output_that_is_not_a_video_is_refused_and_its_file_kept(clip, tmp_path):
+    notes = tmp_path / "notes.docx"
+    notes.write_text("important")
+    with pytest.raises(SystemExit, match="must be a video file"):
+        burn.burn_file(clip, out=notes, log=lambda m: None)
+    assert notes.read_text() == "important"
+
+
+def test_a_failed_burn_keeps_the_file_that_was_there(clip, tmp_path, monkeypatch):
+    old = tmp_path / "old.mp4"
+    old.write_text("an earlier result")
+
+    def fail(cmd, cwd, seconds, progress):
+        Path(cmd[-1]).write_text("half a video")
+        return 1, "disk full"
+    monkeypatch.setattr(burn, "_run_ffmpeg", fail)
+    with pytest.raises(RuntimeError, match="disk full"):
+        burn.burn_file(clip, out=old, log=lambda m: None)
+    assert old.read_text() == "an earlier result"
+    assert not list(tmp_path.glob("*.part.*")), "and nothing half-made is left behind"
+
+
+def test_a_finished_burn_replaces_the_old_one(clip, tmp_path):
+    old = tmp_path / "old.mp4"
+    old.write_text("an earlier result")
+    burn.burn_file(clip, out=old, log=lambda m: None)
+    assert old.stat().st_size > 1000 and not list(tmp_path.glob("*.part.*"))
