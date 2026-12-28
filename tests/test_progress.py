@@ -30,7 +30,7 @@ def _fake_whisper(monkeypatch, said):
     """transcribe.run with ffmpeg skipped and run_cli replaced by one that 'prints' the given lines."""
     seen = {}
 
-    def fake_cli(cmd, verbose=False, on_line=None, tick=None):
+    def fake_cli(cmd, verbose=False, on_line=None, tick=None, cwd=None):
         seen["cmd"] = list(cmd)
         for line in said:
             if on_line:

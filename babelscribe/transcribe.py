@@ -41,6 +41,32 @@ def to_wav16k(src: Path, dst: Path, start: float | None = None, end: float | Non
     subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True, stdout=sys.stderr)
 
 
+def within_reach(path: str | Path, folder: str) -> str:
+    """How to name `path` to a program that runs inside `folder` (its cwd, see `work_dir`).
+
+    On Windows the programs cannot open a path with letters outside the system's own code page, and whisper-cli not even
+    a model whose path has any letter outside ASCII: a user name in Thai or Chinese is enough. Such a file is named
+    relative to the folder, and one from elsewhere is linked into it first."""
+    if os.name != "nt":
+        return str(path)
+    path = Path(os.path.abspath(path))
+    if str(path).isascii():
+        return str(path)
+    if path.parent != Path(os.path.abspath(folder)):
+        name = "model" + path.suffix if not path.name.isascii() else path.name
+        try:
+            os.link(path.resolve(), Path(folder) / name)
+        except OSError:                                       # another drive, or a file system without links
+            shutil.copyfile(path, Path(folder) / name)
+        return name
+    return path.name
+
+
+def work_dir(folder: str) -> str | None:
+    """The cwd that goes with within_reach(): elsewhere than on Windows nothing changes."""
+    return folder if os.name == "nt" else None
+
+
 def prompt_args(prompt: str | None) -> list[str]:
     """whisper-cli `--prompt` (initial prompt: names / jargon to spell right). Empty or blank = no flag. The text is one argv item."""
     prompt = (prompt or "").strip()
@@ -103,7 +129,8 @@ def run(binary: Path, model: Path, media: Path, lang: str = "auto", device: int 
         # -mc 0: never feed previous text back as a prompt — stops the repeat-loop hallucination on long files.
         # whisper.cpp ignores --prompt while -mc is 0, so with a prompt the context limit is left at its default.
         pa = prompt_args(prompt)
-        cmd = [str(binary), "-m", str(model), "-f", str(wav), "-l", lang, "-ojf", "-of", str(out), *([] if pa else ["-mc", "0"]),
+        cmd = [str(binary), "-m", within_reach(model, d), "-f", within_reach(wav, d), "-l", lang, "-ojf", "-of",
+               within_reach(out, d), *([] if pa else ["-mc", "0"]),
                "-dev", str(device), *pa]
         if translate:   # whisper's translate-to-English task
             cmd += ["-tr"]
@@ -119,9 +146,9 @@ def run(binary: Path, model: Path, media: Path, lang: str = "auto", device: int 
                 m = re.search(r"progress = *(\d+)%", line)
                 if m:
                     progress(float(m.group(1)))
-            run_cli(cmd, verbose, on_line=on_line)
+            run_cli(cmd, verbose, on_line=on_line, cwd=work_dir(d))
         else:
-            run_cli(cmd, verbose)
+            run_cli(cmd, verbose, cwd=work_dir(d))
         data = json.loads(Path(str(out) + ".json").read_text(encoding="utf-8", errors="replace"))
     segs = []
     for s in data.get("transcription", []):
@@ -135,8 +162,9 @@ def detected_language(binary: Path, model: Path, media: Path, device: int = 0) -
     with tempfile.TemporaryDirectory() as d:
         wav = Path(d) / "in.wav"
         to_wav16k(media, wav, 0, 30)
-        p = subprocess.run([str(binary), "-m", str(model), "-f", str(wav), "-l", "auto", "-dl", "-dev", str(device)],
-                           stdin=subprocess.DEVNULL,
+        p = subprocess.run([str(binary), "-m", within_reach(model, d), "-f", within_reach(wav, d), "-l", "auto", "-dl",
+                            "-dev", str(device)],
+                           stdin=subprocess.DEVNULL, cwd=work_dir(d),
                            capture_output=True, text=True, errors="replace")
     m = re.search(r"auto-detected language: (\w+)", p.stdout + p.stderr)
     return m.group(1) if m else "auto"

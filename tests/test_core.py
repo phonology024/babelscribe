@@ -1,4 +1,5 @@
 import json
+import os
 import unicodedata
 from pathlib import Path
 
@@ -921,3 +922,44 @@ def test_batch_runs_setup_once_for_all_files(tmp_path, monkeypatch):
     api.transcribe_file(tmp_path / "a.wav", lang="en", formats=["srt"], log=lambda m: None)
     assert len(probes) == 2 and api._shared is None
 
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has code pages")
+@pytest.mark.parametrize("linked", [True, False])
+@pytest.mark.parametrize("call", ["run", "detected_language", "text_pass", "probe_devices"])
+def test_a_user_name_in_thai_or_chinese_does_not_reach_whisper_cli(monkeypatch, tmp_path, call, linked):
+    """It cannot open such paths: "input file not found" for the audio, a crash for the model."""
+    import json, subprocess, tempfile
+    from babelscribe import backend, hybrid, transcribe
+    home = tmp_path / "\u0e2a\u0e21\u0e0a\u0e32\u0e22 \u5c0f\u660e"
+    (home / "temp").mkdir(parents=True)
+    model = home / "ggml-tiny.bin"
+    model.write_bytes(b"model")
+    monkeypatch.setattr(tempfile, "tempdir", str(home / "temp"))
+    for module in (transcribe, hybrid):
+        monkeypatch.setattr(module, "to_wav16k", lambda src, dst, *a, **k: Path(dst).write_bytes(b"wav"))
+    if not linked:
+        def no_links(*a, **k):
+            raise OSError("another drive")
+        monkeypatch.setattr(transcribe.os, "link", no_links)
+    ran = []
+
+    def fake_run(cmd, *a, cwd=None, **k):
+        ran.append(cmd)
+        assert all(c.isascii() for c in cmd[1:]), cmd
+        assert (Path(cwd) / cmd[cmd.index("-m") + 1]).read_bytes() == b"model"
+        wav = cmd[cmd.index("-f") + 1]
+        assert (Path(cwd) / wav).is_file()
+        out = cmd[cmd.index("-of") + 1] if "-of" in cmd else wav
+        (Path(cwd) / (out + ".json")).write_text(json.dumps({"transcription": []}), encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, "", "auto-detected language: th")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    exe, media = home / "whisper-cli.exe", home / "a.mp4"
+    if call == "run":
+        assert transcribe.run(exe, model, media) == []
+    elif call == "detected_language":
+        assert transcribe.detected_language(exe, model, media) == "th"
+    elif call == "text_pass":
+        assert hybrid.text_pass(exe, model, media, [(0.0, 1.0, [])], "th", 0, None) == [""]
+    else:
+        assert backend.probe_devices(exe, model)[0]["backend"] == "cpu"
+    assert len(ran) == 1 and model.read_bytes() == b"model"

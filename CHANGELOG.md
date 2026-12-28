@@ -21,6 +21,8 @@ section into the release's section.
   tried in CI (#22).
 
 ### Fixed
+- Windows: nothing could be transcribed when the user name (or `BABELSCRIBE_HOME`, or the temporary folder) had letters
+  whisper-cli cannot read in a path, such as a name in Thai or Chinese. It now gets those files under a plain name.
 - Translating with a model on this computer: when a proxy was set (`HTTP_PROXY`, or Windows' proxy settings), the
   subtitle text could go through the proxy. It now goes straight to the model server, and a local server that redirects
   to another machine is refused.

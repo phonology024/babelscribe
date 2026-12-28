@@ -73,9 +73,15 @@ def speakers_run(audio: Path, work: Path, flavor: str | None) -> None:
     src.parent.mkdir(parents=True)
     shutil.copy(audio, src)
     cmd = [sys.executable, "-m", "babelscribe.cli", str(src), "-m", MODEL, "-l", "en", "-f", "txt", "--speakers"]
-    odd = work / "\u0e2a\u0e21\u0e0a\u0e32\u0e22"          # a temporary folder under a user name in Thai
-    odd.mkdir()
-    env = {**os.environ, "TEMP": str(odd), "TMP": str(odd), "TMPDIR": str(odd)}
+    # the temporary folder, the programs and the models, all under a user name in Thai and Chinese
+    odd = work / "\u0e2a\u0e21\u0e0a\u0e32\u0e22 \u5c0f\u660e"
+    home = Path(os.environ.get("BABELSCRIBE_HOME", Path.home() / ".babelscribe"))
+    if (home / "bin").is_dir():
+        shutil.copytree(home / "bin", odd / "home" / "bin")
+    (odd / "home" / "models").mkdir(parents=True)
+    for f in (home / "models").glob(f"ggml-{MODEL}.bin"):
+        shutil.copy(f, odd / "home" / "models")
+    env = {**os.environ, "TEMP": str(odd), "TMP": str(odd), "TMPDIR": str(odd), "BABELSCRIBE_HOME": str(odd / "home")}
     p = subprocess.run(cmd + (["--flavor", flavor] if flavor else []), env=env)
     check(p.returncode == 0, f"exit code 0 (got {p.returncode})")
     data = json.loads(src.with_suffix(".json").read_text(encoding="utf-8"))

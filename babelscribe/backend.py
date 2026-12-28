@@ -404,14 +404,15 @@ class IllegalInstruction(RuntimeError):
 def probe_devices(binary: Path, model: Path) -> list[dict]:
     """Load a model on an empty clip to see the GPU list and which device whisper.cpp picks."""
     import tempfile, wave
+    from .transcribe import within_reach, work_dir
     with tempfile.TemporaryDirectory() as d:
         wav = Path(d) / "s.wav"
         with wave.open(str(wav), "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 16000)
         # no -np: static builds route the GPU list through the same logger -np silences
         with _no_error_boxes():
-            out = subprocess.run([str(binary), "-m", str(model), "-f", str(wav)], stdin=subprocess.DEVNULL,
-                                 capture_output=True, text=True, errors="replace")
+            out = subprocess.run([str(binary), "-m", within_reach(model, d), "-f", within_reach(wav, d)],
+                                 stdin=subprocess.DEVNULL, cwd=work_dir(d), capture_output=True, text=True, errors="replace")
     if platform.system() == "Windows" and out.returncode in DLL_NOT_FOUND:
         raise MissingLibrary(VULKAN_LOADER["Windows"] if vulkan_loader_missing() else UNNAMED_DLL)
     if out.returncode in (0xC000001D, -4, 132):   # Windows STATUS_ILLEGAL_INSTRUCTION / SIGILL

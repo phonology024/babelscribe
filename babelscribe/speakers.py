@@ -143,18 +143,6 @@ def ensure() -> tuple[Path, Path, Path]:
     return program(), _model(SEGMENTATION), _model(EMBEDDING)
 
 
-def _within_reach(model: Path, folder: str) -> str:
-    """The speaker program cannot open a path with letters outside the system's own code page on Windows (a user name in
-    Thai is enough). It runs inside `folder` and gets such a model there, under its plain file name."""
-    if os.name != "nt" or str(model).isascii():
-        return str(model)
-    try:
-        os.link(model, Path(folder) / model.name)
-    except OSError:                                       # another drive, or a file system without links
-        shutil.copyfile(model, Path(folder) / model.name)
-    return model.name
-
-
 def threshold_for(seconds: float) -> float:
     return round(min(THRESHOLD_MAX, THRESHOLD + THRESHOLD_STEP * math.log2(max(1.0, seconds / 300))), 3)
 
@@ -167,7 +155,7 @@ def turns(media: str | Path, count: int | None = None, threshold: float | None =
     them by itself first, and the N who speak most stay; only when it finds fewer is it asked for N."""
     exe, segmentation, embedding = (p.resolve() for p in ensure())
     with tempfile.TemporaryDirectory() as d:
-        segmentation, embedding = _within_reach(segmentation, d), _within_reach(embedding, d)
+        segmentation, embedding = transcribe.within_reach(segmentation, d), transcribe.within_reach(embedding, d)
         wav = Path(d) / "in.wav"
         transcribe.to_wav16k(Path(media), wav)
         threads = min(THREADS, os.cpu_count() or 1)
