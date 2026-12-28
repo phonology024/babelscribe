@@ -10,25 +10,16 @@ on:
   workflow_dispatch:
 jobs:
   install:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]   # Apple Silicon and Intel
-    runs-on: ${{ matrix.os }}
+    # Apple Silicon only: since September 2026 Homebrew does not support Intel Macs and builds no bottles for them, so
+    # every dependency compiles from source there; the Intel job ran into GitHub's 6 hour limit.
+    runs-on: macos-latest
+    timeout-minutes: 90
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
       HOMEBREW_NO_ANALYTICS: "1"
     steps:
       - uses: actions/checkout@v4
-      # The Intel runner image ships its own python.org Python 3.12 linked into /usr/local/bin, exactly where
-      # Homebrew links python@3.12. brew link then fails and the formula's Python ends up without a usable pip.
-      # A user's Mac does not have these links unless they installed python.org's Python themselves.
-      - name: Remove the runner's own Python 3.12 links (Intel image)
-        if: runner.arch == 'X64'
-        run: |
-          cd /usr/local/bin
-          rm -f 2to3-3.12 idle3.12 pip3.12 pydoc3.12 python3.12 python3.12-config
       - name: Put the formula in a local tap
         run: |
           tap="$(brew --repository)/Library/Taps/local/homebrew-babelscribe"
